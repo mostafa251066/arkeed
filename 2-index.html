@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>أركيد — لعبة جديدة كل يوم</title>
+<meta name="description" content="ألعاب متصفح صغيرة، لعبة جديدة كل يوم. تشتغل على الموبايل بيد واحدة، بدون إعلانات وبدون تسجيل.">
+<style>
+:root{
+  --bg:#0b1020;
+  --bg-2:#141d35;
+  --ink:#f3f5fb;
+  --muted:#9aa6c2;
+  --accent:#ffcc4d;
+  --accent-2:#4cc9f0;
+  --card:#161f36;
+  --line:rgba(255,255,255,.09);
+  --radius:22px;
+  --font:"Noto Kufi Arabic","Noto Sans Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{height:100%}
+body{
+  margin:0;
+  min-height:100%;
+  background:
+    radial-gradient(120% 70% at 50% -20%, #1e2a4d 0%, rgba(30,42,77,0) 60%),
+    var(--bg);
+  color:var(--ink);
+  font-family:var(--font);
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+
+.wrap{
+  max-width:760px;
+  margin:0 auto;
+  padding:calc(18px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
+}
+
+/* header */
+.top{display:flex;align-items:center;gap:10px;margin:6px 0 26px}
+.brand{display:flex;align-items:center;gap:9px}
+.mark{width:28px;height:28px;flex:none}
+.brand-name{font-weight:700;font-size:19px;letter-spacing:.2px}
+
+/* hero */
+.hero{margin:0 0 26px}
+.hero h1{
+  font-size:clamp(28px,8.4vw,40px);
+  line-height:1.25;
+  margin:0 0 10px;
+  font-weight:800;
+  letter-spacing:-.2px;
+}
+.hero p{margin:0;color:var(--muted);font-size:15.5px;max-width:34ch}
+
+/* cards */
+.games{display:grid;gap:16px;margin:0 0 30px}
+.card{
+  display:block;
+  background:linear-gradient(180deg,var(--card),#121a2e);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:16px;
+  color:inherit;
+  text-decoration:none;
+  transition:transform .12s ease, border-color .12s ease;
+}
+.card:active{transform:scale(.985)}
+.card-art{
+  background:radial-gradient(90% 120% at 50% 0%, #233158 0%, #16203a 70%);
+  border-radius:16px;
+  padding:10px 6px 4px;
+  margin:0 0 14px;
+}
+.card-art svg{display:block;width:100%;height:auto}
+.card-body h2{margin:6px 0 6px;font-size:21px;font-weight:800}
+.card-body p{margin:0 0 16px;color:var(--muted);font-size:15px}
+.badge{
+  display:inline-block;
+  font-size:12px;
+  font-weight:700;
+  color:#0b1020;
+  background:var(--accent);
+  border-radius:999px;
+  padding:2px 10px;
+}
+.badge-soon{background:#3a4a70;color:#dbe4f7}
+.play{
+  display:block;
+  text-align:center;
+  padding:15px 16px;
+  border-radius:15px;
+  font-weight:800;
+  font-size:17.5px;
+  color:#131a2c;
+  background:linear-gradient(180deg,#ffd964,#ffb520);
+  box-shadow:0 10px 22px rgba(255,181,32,.22);
+}
+.card-soon{opacity:.72}
+.card-soon .play-soon{
+  background:none;
+  border:1.5px dashed rgba(255,255,255,.22);
+  color:var(--muted);
+  box-shadow:none;
+  font-weight:700;
+}
+
+/* footer */
+.foot{border-top:1px solid var(--line);padding-top:16px;color:var(--muted);font-size:14px}
+.foot p{margin:0}
+.foot .tiny{font-size:12.5px;opacity:.7;margin-top:4px}
+
+@media (min-width:720px){
+  .wrap{padding-top:34px}
+  .games{grid-template-columns:1fr 1fr;align-items:start}
+  .hero p{max-width:44ch;font-size:16.5px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .card{transition:none}
+}
+
+.card-art-empty{background:radial-gradient(90% 120% at 50% 0%, #1d2949 0%, #151e36 70%)}
+
+</style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1020'/%3E%3Crect x='8' y='20' width='16' height='4' rx='1.5' fill='%23ffcc4d'/%3E%3Crect x='10' y='14' width='12' height='4' rx='1.5' fill='%234cc9f0'/%3E%3Crect x='12' y='8' width='8' height='4' rx='1.5' fill='%23e4572e'/%3E%3C/svg%3E">
+</head>
+<body>
+<main class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <rect x="8" y="20" width="16" height="4" rx="1.5" fill="#ffcc4d"/>
+        <rect x="10" y="14" width="12" height="4" rx="1.5" fill="#4cc9f0"/>
+        <rect x="12" y="8" width="8" height="4" rx="1.5" fill="#e4572e"/>
+      </svg>
+      <span class="brand-name">أركيد</span>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1>لعبة جديدة كل يوم</h1>
+    <p>بنبدأ واحدة واحدة. كل لعبة أحسن من اللي قبلها، وكلها تشتغل على الموبايل بيد واحدة.</p>
+  </section>
+
+  <section class="games" aria-label="الألعاب">
+
+    <a class="card" href="games/book-tower/index.html">
+      <div class="card-art" aria-hidden="true">
+        <svg viewBox="0 0 240 150" role="presentation">
+          <g>
+            <rect x="34" y="112" width="172" height="18" rx="5" fill="#e4572e"/>
+            <rect x="196" y="116" width="6" height="10" rx="2" fill="#000000" opacity=".22"/>
+            <rect x="42" y="115" width="6" height="12" rx="2" fill="#fff8eb" opacity=".85"/>
+            <rect x="52" y="92" width="138" height="18" rx="5" fill="#f2a33c"/>
+            <rect x="180" y="96" width="6" height="10" rx="2" fill="#000000" opacity=".22"/>
+            <rect x="60" y="95" width="6" height="12" rx="2" fill="#fff8eb" opacity=".85"/>
+            <rect x="74" y="72" width="104" height="18" rx="5" fill="#7fb069"/>
+            <rect x="168" y="76" width="6" height="10" rx="2" fill="#000000" opacity=".22"/>
+            <rect x="82" y="75" width="6" height="12" rx="2" fill="#fff8eb" opacity=".85"/>
+            <rect x="92" y="52" width="76" height="18" rx="5" fill="#3e7cb1"/>
+            <rect x="158" y="56" width="6" height="10" rx="2" fill="#000000" opacity=".22"/>
+            <rect x="100" y="55" width="6" height="12" rx="2" fill="#fff8eb" opacity=".85"/>
+            <rect x="108" y="32" width="46" height="18" rx="5" fill="#c1557c"/>
+            <rect x="144" y="36" width="6" height="10" rx="2" fill="#000000" opacity=".22"/>
+            <rect x="116" y="35" width="6" height="12" rx="2" fill="#fff8eb" opacity=".85"/>
+          </g>
+        </svg>
+      </div>
+      <div class="card-body">
+        <span class="badge">لعبة ١</span>
+        <h2>برج الكتب</h2>
+        <p>نزّل الكتب فوق بعضها من غير ما تقع. كل كتاب يقع صح = نقطة.</p>
+        <span class="play">العب الآن</span>
+      </div>
+    </a>
+
+    <div class="card card-soon" aria-disabled="true">
+      <div class="card-art card-art-empty" aria-hidden="true">
+        <svg viewBox="0 0 240 150" role="presentation">
+          <circle cx="120" cy="66" r="30" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2" stroke-dasharray="5 7"/>
+          <text x="120" y="75" text-anchor="middle" font-size="30" font-weight="700" fill="rgba(255,255,255,.22)" font-family="sans-serif">?</text>
+          <rect x="86" y="112" width="68" height="8" rx="4" fill="rgba(255,255,255,.07)"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <span class="badge badge-soon">بكرة</span>
+        <h2>اللعبة الجاية</h2>
+        <p>كل يوم لعبة جديدة. النهاردة في واحدة بس، وبكرة في غيرها.</p>
+        <span class="play play-soon">قريبًا</span>
+      </div>
+    </div>
+
+  </section>
+
+  <footer class="foot">
+    <p>بدون إعلانات. بدون تسجيل. بدون تتبّع.</p>
+    <p class="tiny">صفحات ثابتة، بتفتح على أي متصفح.</p>
+  </footer>
+
+</main>
+</body>
+</html>
