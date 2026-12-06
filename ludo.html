@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>لودو — أركيد</title>
+<meta name="description" content="لودو لأربعة لاعبين على نفس الموبايل. ارمي الزهر، اطلع القطع، كُل قطع الخصم، وأول واحد يوصل الأربعة للنص يكسب.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1020'/%3E%3Crect x='8' y='20' width='16' height='4' rx='1.5' fill='%23ffcc4d'/%3E%3Crect x='10' y='14' width='12' height='4' rx='1.5' fill='%234cc9f0'/%3E%3Crect x='12' y='8' width='8' height='4' rx='1.5' fill='%23e4572e'/%3E%3C/svg%3E">
+<style>
+  :root{--bg:#0b1020;--card:#16203c;--line:rgba(255,255,255,.10);--txt:#eef2ff;--muted:#9aa6c2;
+        --gold:#ffcc4d;--blue:#4cc9f0;--green:#4ade80;--violet:#a78bfa}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:radial-gradient(1200px 600px at 50% -10%,#1b2547 0%,var(--bg) 60%);color:var(--txt);
+       font-family:"Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:560px;margin:0 auto;padding:12px 12px 24px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px}
+  .brand svg{width:26px;height:26px}
+  .back{color:var(--muted);text-decoration:none;font-size:14px;border-bottom:1px solid rgba(255,255,255,.16);padding-bottom:2px}
+  h1{font-size:21px;margin:4px 0 4px}
+  p.sub{color:var(--muted);margin:0 0 12px;font-size:14px;line-height:1.7}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  .pill{border:1px solid var(--line);border-radius:12px;padding:10px 16px;background:#1b2444;font-weight:700;font-size:15px}
+  .pill[aria-pressed="true"]{background:var(--gold);color:#20180a;border-color:transparent}
+  .names{display:grid;gap:8px;margin-top:12px}
+  .nameRow{display:flex;align-items:center;gap:8px}
+  .dot{width:16px;height:16px;border-radius:50%;flex:0 0 auto}
+  .nameRow input{flex:1;background:#0f1730;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px}
+  .primary{display:block;width:100%;margin-top:14px;background:var(--gold);color:#20180a;border-radius:14px;padding:15px;font-weight:800;font-size:17px;text-align:center}
+  .scores{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .sc{display:flex;align-items:center;gap:6px;background:#1b2444;border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:12px;color:var(--muted)}
+  .sc b{color:var(--txt);font-size:13px}
+  .board{position:relative;width:100%;aspect-ratio:1/1;background:#0d1428;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .cell{position:absolute;background:rgba(255,255,255,.11);border:1px solid rgba(0,0,0,.35);border-radius:3px}
+  .cell.safe::after{content:"";position:absolute;inset:26%;border-radius:50%;background:rgba(255,255,255,.55)}
+  .base{position:absolute;border-radius:12px;border:2px solid rgba(255,255,255,.18)}
+  .center{position:absolute;border-radius:8px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+  .center i{display:block}
+  .tk{position:absolute;width:5.7%;height:5.7%;border-radius:50%;transform:translate(-50%,-50%);
+      border:2px solid rgba(0,0,0,.55);box-shadow:0 2px 5px rgba(0,0,0,.5);transition:left .18s linear, top .18s linear, box-shadow .2s;z-index:5;
+      display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#10131f}
+  .tk.movable{box-shadow:0 0 0 3px #fff, 0 0 12px rgba(255,255,255,.55);cursor:pointer}
+  .hud{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 4px}
+  .turn{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+  .dice{width:64px;height:64px;border-radius:16px;background:#1b2444;border:1px solid var(--line);
+        display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:var(--gold)}
+  .dice.roll{animation:sh .4s linear}
+  @keyframes sh{0%{transform:rotate(-8deg) scale(.95)}50%{transform:rotate(8deg) scale(1.05)}100%{transform:rotate(0) scale(1)}}
+  .rollBtn{flex:1;background:var(--blue);color:#06202a;border-radius:16px;padding:17px;font-weight:800;font-size:18px;text-align:center}
+  .rollBtn[disabled]{opacity:.45}
+  .msg{min-height:22px;color:var(--muted);font-size:14px;margin-top:8px}
+  details{margin-top:12px;color:var(--muted);font-size:14px;line-height:1.8}
+  summary{cursor:pointer;color:var(--txt);font-weight:700}
+  .over{position:fixed;inset:0;background:rgba(6,9,20,.9);display:flex;align-items:center;justify-content:center;padding:20px;z-index:30}
+  .over .card{max-width:420px;width:100%;text-align:center}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="8" y="20" width="16" height="4" rx="1.5" fill="#ffcc4d"/><rect x="10" y="14" width="12" height="4" rx="1.5" fill="#4cc9f0"/><rect x="12" y="8" width="8" height="4" rx="1.5" fill="#e4572e"/></svg>
+      <span>أركيد</span>
+    </div>
+    <a class="back" href="index.html">رجوع للألعاب</a>
+  </div>
+
+  <section id="setup">
+    <h1>لودو</h1>
+    <p class="sub">أربعة لاعبين على نفس الموبايل. كل واحد عنده ٤ قطع، وأول واحد يوصّل الأربعة للنص هو اللي يكسب.</p>
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:8px">أسماء اللاعبين</div>
+      <div class="names" id="names"></div>
+      <button class="primary" id="startBtn">ابدأ اللعب</button>
+    </div>
+  </section>
+
+  <section id="game" class="hidden">
+    <div class="scores" id="scores"></div>
+    <div class="hud">
+      <div class="turn"><span class="dot" id="turnDot"></span><span id="turnName">لاعب ١</span></div>
+      <div class="dice" id="dice" aria-live="polite">–</div>
+    </div>
+    <div class="board" id="board"></div>
+    <button class="rollBtn" id="rollBtn">ارمي الزهر</button>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <details>
+      <summary>إزاي تلعب</summary>
+      <div>
+        لازم ترمي ٦ عشان تنزّل قطعة من البيت على أول الطريق. والـ ٦ بتديك رمية تانية.<br>
+        حرّك قطعتك بعدد النرد بالظبط. لو النرد طلع ٦ تلات مرات ورا بعض، الدور يروح للي بعدك.<br>
+        لو وقفت على مربع فيه قطعة خصم، قطعه بترجع بيته. المربعات المعلّمة (النجوم) وأول مربع لكل لاعب آمنين.<br>
+        بعد ما تلف الطريق كله، قطعتك تدخل بيتك الملوّن. لازم رقم بالظبط عشان تدخل النص.<br>
+        لو مش فيه حركة تنفع، الدور يروح للي بعدك.<br>
+        أول واحد يدخّل الأربع قطع النص يكسب.
+      </div>
+    </details>
+    <button class="back" id="restart" style="margin-top:12px">لعبة جديدة</button>
+  </section>
+</div>
+
+<div class="over hidden" id="over">
+  <div class="card">
+    <h2 id="overTitle" style="margin:4px 0 8px;font-size:22px"></h2>
+    <div id="overBody" style="color:var(--muted);font-size:14px;line-height:1.8"></div>
+    <button class="primary" id="overBtn">لعبة جديدة</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var COLORS=["#ffcc4d","#4cc9f0","#4ade80","#a78bfa"];
+  var NAMES=["لاعب 1","لاعب 2","لاعب 3","لاعب 4"];
+  var PATH=[
+    [6,13],[6,12],[6,11],[6,10],[6,9],[5,8],[4,8],[3,8],[2,8],[1,8],
+    [0,8],[0,7],[0,6],[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],
+    [6,3],[6,2],[6,1],[6,0],[7,0],[8,0],[8,1],[8,2],[8,3],[8,4],
+    [8,5],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6],[14,7],[14,8],[13,8],
+    [12,8],[11,8],[10,8],[9,8],[8,9],[8,10],[8,11],[8,12],[8,13],[8,14],
+    [7,14],[6,14]
+  ];
+  var STARTS=[0,13,26,39];
+  var HOME=[
+    [[7,13],[7,12],[7,11],[7,10],[7,9]],
+    [[1,7],[2,7],[3,7],[4,7],[5,7]],
+    [[7,1],[7,2],[7,3],[7,4],[7,5]],
+    [[13,7],[12,7],[11,7],[10,7],[9,7]]
+  ];
+  var BASE_SLOTS=[
+    [[2,10],[4,10],[2,12],[4,12]],
+    [[2,2],[4,2],[2,4],[4,4]],
+    [[10,2],[12,2],[10,4],[12,4]],
+    [[10,10],[12,10],[10,12],[12,12]]
+  ];
+  var BASE_AREA=[[1,9,5,5],[1,1,5,5],[9,1,5,5],[9,9,5,5]]; // col,row,w,h in cells
+  var SAFE=[0,8,13,21,26,34,39,47];
+  var CENTER=[7,7];
+  var FINISH=56; // 0..50 loop steps, 51..55 home column, 56 = centre
+
+  var state={phase:"setup",players:[],turn:0,dice:0,busy:false,sixes:0,msg:"",movable:[]};
+  var $=function(id){return document.getElementById(id);};
+  var U=100/15;
+
+  function cellXY(c,r){ return { x:(c+0.5)*U, y:(r+0.5)*U }; }
+
+  function buildBoard(){
+    var b=$("board");
+    // path cells
+    PATH.forEach(function(p,i){
+      var d=document.createElement("div");
+      d.className="cell"+(SAFE.indexOf(i)>=0?" safe":"");
+      d.style.left=(p[0]*U)+"%"; d.style.top=(p[1]*U)+"%";
+      d.style.width=U+"%"; d.style.height=U+"%";
+      b.appendChild(d);
+    });
+    // home columns
+    HOME.forEach(function(col,pi){
+      col.forEach(function(p){
+        var d=document.createElement("div");
+        d.className="cell";
+        d.style.left=(p[0]*U)+"%"; d.style.top=(p[1]*U)+"%";
+        d.style.width=U+"%"; d.style.height=U+"%";
+        d.style.background=COLORS[pi]+"33";
+        d.style.borderColor=COLORS[pi]+"66";
+        b.appendChild(d);
+      });
+    });
+    // bases
+    BASE_AREA.forEach(function(a,pi){
+      var d=document.createElement("div");
+      d.className="base";
+      d.style.left=(a[0]*U)+"%"; d.style.top=(a[1]*U)+"%";
+      d.style.width=(a[2]*U)+"%"; d.style.height=(a[3]*U)+"%";
+      d.style.background=COLORS[pi]+"22";
+      d.style.borderColor=COLORS[pi]+"66";
+      b.appendChild(d);
+    });
+    // centre
+    var c=document.createElement("div");
+    c.className="center";
+    c.style.left=(6*U)+"%"; c.style.top=(6*U)+"%";
+    c.style.width=(3*U)+"%"; c.style.height=(3*U)+"%";
+    ["#ffcc4d","#4cc9f0","#4ade80","#a78bfa"].forEach(function(col){
+      var i=document.createElement("i"); i.style.background=col+"cc"; c.appendChild(i);
+    });
+    b.appendChild(c);
+  }
+
+  function tokenPos(pi,ti){
+    var t=state.players[pi].tokens[ti];
+    if(t.pos===-1) return cellXY(BASE_SLOTS[pi][ti][0],BASE_SLOTS[pi][ti][1]);
+    if(t.pos===FINISH) return cellXY(CENTER[0],CENTER[1]);
+    if(t.pos>50) return cellXY(HOME[pi][t.pos-51][0],HOME[pi][t.pos-51][1]);
+    var abs=(STARTS[pi]+t.pos)%52;
+    return cellXY(PATH[abs][0],PATH[abs][1]);
+  }
+
+  function absSquare(pi,pos){
+    if(pos<0||pos>50) return null;
+    return (STARTS[pi]+pos)%52;
+  }
+
+  function render(){
+    var b=$("board");
+    // remove old tokens
+    Array.prototype.slice.call(b.querySelectorAll(".tk")).forEach(function(e){e.remove();});
+    state.players.forEach(function(p,pi){
+      p.tokens.forEach(function(t,ti){
+        var pos=tokenPos(pi,ti);
+        var el=document.createElement("div");
+        el.className="tk";
+        el.style.background=COLORS[pi];
+        el.textContent=String(ti+1);
+        // stack offset
+        var same=state.players.reduce(function(acc,pp,ppi){
+          pp.tokens.forEach(function(tt,tti){ if(tti>=0 && ppi>=0 && tt.pos===t.pos && tt.pos!==-1){ acc.push([ppi,tti]); } });
+          return acc;
+        },[]);
+        var idx=same.findIndex(function(s){return s[0]===pi&&s[1]===ti;});
+        var n=same.length;
+        var off=(idx-(n-1)/2)*1.6;
+        el.style.left=(pos.x+off)+"%";
+        el.style.top=(pos.y+off*0.9)+"%";
+        if(state.movable.some(function(m){return m.pi===pi&&m.ti===ti;})) el.classList.add("movable");
+        el.addEventListener("click",function(){ tapToken(pi,ti); });
+        b.appendChild(el);
+      });
+    });
+    // scores
+    var sc=$("scores"); sc.innerHTML="";
+    state.players.forEach(function(p,i){
+      var d=document.createElement("div"); d.className="sc";
+      var dot=document.createElement("span"); dot.className="dot"; dot.style.background=p.color; dot.style.width="10px"; dot.style.height="10px";
+      var nm=document.createElement("span"); nm.textContent=p.name;
+      var done=document.createElement("b"); done.textContent=p.tokens.filter(function(t){return t.pos===FINISH;}).length+"/4";
+      d.appendChild(dot); d.appendChild(nm); d.appendChild(done);
+      if(i===state.turn) d.style.borderColor=p.color;
+      sc.appendChild(d);
+    });
+    var cur=state.players[state.turn];
+    if(cur){ $("turnDot").style.background=cur.color; $("turnName").textContent="دور "+cur.name; }
+    $("msg").textContent=state.msg||"";
+  }
+
+  // ---- rules ----
+  function legalMoves(pi,dice){
+    var p=state.players[pi], out=[], seen={};
+    var baseUsed=false;
+    p.tokens.forEach(function(t,ti){
+      if(t.pos===FINISH) return;
+      if(t.pos===-1){
+        if(dice===6&&!baseUsed){ baseUsed=true; out.push({pi:pi,ti:ti,to:0}); }
+        return;
+      }
+      var to=t.pos+dice;
+      if(to>FINISH) return;             // must be exact
+      if(seen[to]) return;              // same square = same move
+      seen[to]=true;
+      out.push({pi:pi,ti:ti,to:to});
+    });
+    return out;
+  }
+
+  function applyMove(mv){
+    var p=state.players[mv.pi], t=p.tokens[mv.ti];
+    var from=t.pos;
+    t.pos=mv.to;
+    // capture
+    var sq=absSquare(mv.pi,mv.to);
+    if(sq!==null && SAFE.indexOf(sq)===-1){
+      state.players.forEach(function(pp,ppi){
+        if(ppi===mv.pi) return;
+        pp.tokens.forEach(function(tt){
+          if(tt.pos>=0 && tt.pos<=50 && absSquare(ppi,tt.pos)===sq){
+            tt.pos=-1;
+            state.msg="قطعة "+pp.name+" رجعت بيتها!";
+          }
+        });
+      });
+    }
+    if(t.pos===FINISH){
+      state.msg=p.name+" وصّل قطعة للنص";
+      if(p.tokens.every(function(x){return x.pos===FINISH;})){ win(p); return true; }
+    }
+    return false;
+  }
+
+  function nextTurn(){
+    state.sixes=0;
+    state.turn=(state.turn+1)%state.players.length;
+    state.movable=[];
+    state.msg="دور "+state.players[state.turn].name;
+    $("rollBtn").disabled=false;
+    state.busy=false;
+    render();
+  }
+
+  function roll(forced){
+    if(state.busy||state.phase!=="playing") return;
+    state.busy=true; $("rollBtn").disabled=true; state.movable=[];
+    var d=$("dice"); d.classList.add("roll");
+    var ticks=0;
+    var iv=setInterval(function(){
+      d.textContent=String(1+Math.floor(Math.random()*6));
+      if(++ticks>5){
+        clearInterval(iv); d.classList.remove("roll");
+        var v=forced||(1+Math.floor(Math.random()*6));
+        state.dice=v; d.textContent=String(v);
+        if(v===6) state.sixes++; else state.sixes=0;
+        if(state.sixes>=3){
+          state.msg=state.players[state.turn].name+" رمى ٦ تلات مرات — الدور بيروح";
+          render();
+          setTimeout(nextTurn,700);
+          return;
+        }
+        var moves=legalMoves(state.turn,v);
+        if(!moves.length){
+          state.msg=state.players[state.turn].name+" مفيش حركة تنفع";
+          render();
+          setTimeout(nextTurn,800);
+          return;
+        }
+        state.movable=moves;
+        if(moves.length===1){
+          render();
+          setTimeout(function(){ doMove(moves[0]); },320);
+          return;
+        }
+        state.msg="اختار القطعة اللي تتحرك";
+        state.busy=false;
+        $("rollBtn").disabled=true;
+        render();
+      }
+    },55);
+  }
+
+  function doMove(mv){
+    if(state.phase!=="playing") return;
+    var won=applyMove(mv);
+    state.movable=[];
+    if(won) return;
+    render();
+    if(state.dice===6){
+      state.msg=state.msg||"٦ — ترمي تاني";
+      state.busy=false; $("rollBtn").disabled=false;
+      setTimeout(function(){ /* stay on same player */ },10);
+      return;
+    }
+    setTimeout(nextTurn,450);
+  }
+
+  function tapToken(pi,ti){
+    if(state.phase!=="playing") return;
+    if(!state.movable.length) return;
+    var mv=state.movable.filter(function(m){return m.pi===pi&&m.ti===ti;})[0];
+    if(!mv) return;
+    state.busy=true;
+    $("rollBtn").disabled=true;
+    doMove(mv);
+  }
+
+  function win(p){
+    state.phase="won";
+    $("overTitle").textContent=p.name+" كسب!";
+    $("overTitle").style.color=p.color;
+    $("overBody").textContent="وصّل الأربع قطع للنص.";
+    $("over").classList.remove("hidden");
+    $("rollBtn").disabled=true;
+    render();
+  }
+
+  function start(names){
+    state.players=names.map(function(nm,i){
+      return {name:(nm||"").trim()||NAMES[i],color:COLORS[i],
+        tokens:[{pos:-1},{pos:-1},{pos:-1},{pos:-1}]};
+    });
+    state.turn=0;state.dice=0;state.busy=false;state.sixes=0;state.movable=[];
+    state.phase="playing";
+    state.msg="دور "+state.players[0].name;
+    $("setup").classList.add("hidden");
+    $("game").classList.remove("hidden");
+    $("over").classList.add("hidden");
+    $("dice").textContent="–";
+    $("rollBtn").disabled=false;
+    render();
+  }
+
+  // setup UI
+  function renderNames(){
+    var box=$("names"); box.innerHTML="";
+    for(var i=0;i<4;i++){
+      var row=document.createElement("div"); row.className="nameRow";
+      var dot=document.createElement("span"); dot.className="dot"; dot.style.background=COLORS[i];
+      var inp=document.createElement("input"); inp.type="text"; inp.value=NAMES[i]; inp.maxLength=14;
+      inp.setAttribute("aria-label","اسم اللاعب "+(i+1));
+      row.appendChild(dot); row.appendChild(inp); box.appendChild(row);
+    }
+  }
+  renderNames();
+  $("startBtn").addEventListener("click",function(){
+    start(Array.prototype.map.call($("names").querySelectorAll("input"),function(i){return i.value;}));
+  });
+  $("rollBtn").addEventListener("click",function(){ roll(0); });
+  $("restart").addEventListener("click",function(){ location.reload(); });
+  $("overBtn").addEventListener("click",function(){ location.reload(); });
+
+  buildBoard();
+
+  window.Ludo={
+    state:function(){return {phase:state.phase,turn:state.turn,dice:state.dice,busy:state.busy,sixes:state.sixes,
+      players:state.players.map(function(p){return {name:p.name,tokens:p.tokens.map(function(t){return t.pos;})};}),
+      movable:state.movable};},
+    start:start, roll:function(v){roll(v);}, tap:tapToken,
+    legal:function(pi,d){return legalMoves(pi,d);},
+    set:function(pi,ti,pos){ state.players[pi].tokens[ti].pos=pos; render(); },
+    abs:function(pi,pos){ return absSquare(pi,pos); }
+  };
+})();
+</script>
+</body>
+</html>
