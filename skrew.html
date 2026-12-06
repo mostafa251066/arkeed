@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>سكرو — أركيد</title>
+<meta name="description" content="سكرو على نفس الموبايل: ٤ كروت مقلوبة، بصّ على كارتين، بدّل وارمي، وأعلن سكرو لو مجموعك أقل واحد.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1020'/%3E%3Crect x='7' y='9' width='18' height='15' rx='3' fill='%23ffcc4d'/%3E%3Crect x='10' y='6' width='18' height='15' rx='3' fill='%234cc9f0'/%3E%3C/svg%3E">
+<style>
+  :root{--bg:#0b1020;--card:#16203c;--line:rgba(255,255,255,.10);--txt:#eef2ff;--muted:#9aa6c2;
+        --gold:#ffcc4d;--blue:#4cc9f0;--green:#4ade80;--violet:#a78bfa;--red:#ff6b6b}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:radial-gradient(1200px 600px at 50% -10%,#1b2547 0%,var(--bg) 60%);color:var(--txt);
+       font-family:"Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:560px;margin:0 auto;padding:12px 12px 24px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px}
+  .brand svg{width:26px;height:26px}
+  .back{color:var(--muted);text-decoration:none;font-size:14px;border-bottom:1px solid rgba(255,255,255,.16);padding-bottom:2px}
+  h1{font-size:21px;margin:4px 0}
+  p.sub{color:var(--muted);margin:0 0 12px;font-size:14px;line-height:1.7}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  .primary{display:block;width:100%;margin-top:12px;background:var(--gold);color:#20180a;border-radius:14px;padding:15px;font-weight:800;font-size:17px;text-align:center}
+  .ghost{display:block;width:100%;margin-top:8px;background:#1b2444;border:1px solid var(--line);border-radius:14px;padding:13px;font-weight:700;font-size:15px;text-align:center}
+  .names{display:grid;gap:8px;margin-top:10px}
+  .nameRow{display:flex;align-items:center;gap:8px}
+  .dot{width:16px;height:16px;border-radius:50%;flex:0 0 auto}
+  .nameRow input{flex:1;background:#0f1730;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px}
+  .count{display:flex;gap:8px;margin:10px 0}
+  .count button{flex:1;background:#1b2444;border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:800}
+  .count button.on{background:var(--gold);color:#20180a;border-color:var(--gold)}
+  .hud{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 10px}
+  .hud .who{font-weight:800;font-size:16px}
+  .hud .round{color:var(--muted);font-size:13px}
+  .opps{display:grid;gap:8px;margin-bottom:10px}
+  .opp{display:flex;align-items:center;gap:8px;background:#131c34;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+  .opp .nm{font-size:13px;color:var(--muted);min-width:52px}
+  .opp .slots{display:flex;gap:6px;flex:1;justify-content:flex-start}
+  .hint{color:#6f7c9c;font-size:12px;text-align:center;margin-top:2px}
+  .slot{width:34px;height:46px;border-radius:7px;background:#1d2748;border:1px solid rgba(255,255,255,.14);
+        display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}
+  .slot.face{background:#f7f3e8;color:#1a1a1a}
+  .slot.face.cmd{background:#4cc9f0;color:#08202b;font-size:9px;line-height:1.05;text-align:center;padding:2px}
+  .slot.face.minus{background:#ff6b6b;color:#2a0808}
+  .slot.tap{outline:2px solid var(--gold);outline-offset:1px}
+  .center{display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0 12px}
+  .pile{text-align:center}
+  .pile .lbl{font-size:11px;color:var(--muted);margin-top:4px}
+  .crd{width:62px;height:86px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+       font-weight:800;font-size:22px;border:2px solid rgba(0,0,0,.35)}
+  .crd.back{background:linear-gradient(135deg,#2a3768,#1b2444);border-color:rgba(255,255,255,.16);color:rgba(255,255,255,.25);font-size:16px}
+  .crd.face{background:#f7f3e8;color:#1a1a1a}
+  .crd.face.cmd{background:#4cc9f0;color:#08202b;font-size:11px;line-height:1.1;text-align:center;padding:4px}
+  .crd.face.minus{background:#ff6b6b;color:#2a0808}
+  .mine{display:flex;gap:8px;justify-content:center;margin:4px 0 10px;flex-wrap:wrap}
+  .mine .slot{width:64px;height:88px;font-size:20px}
+  .mine .slot.face.cmd{font-size:10px}
+  .msg{min-height:22px;color:var(--muted);font-size:14px;margin-top:6px;text-align:center}
+  .log{color:#6f7c9c;font-size:12px;margin-top:8px;text-align:center;min-height:16px}
+  .over{position:fixed;inset:0;background:rgba(6,9,20,.94);display:flex;align-items:center;justify-content:center;padding:18px;z-index:30;overflow:auto}
+  .over .card{max-width:460px;width:100%}
+  .hidden{display:none!important}
+  .big{font-size:44px;font-weight:800;text-align:center;margin:10px 0}
+  .tbl{width:100%;font-size:14px;border-collapse:collapse;margin-top:8px}
+  .tbl td{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+  .tbl td:last-child{text-align:left;font-weight:800}
+  .prow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+  .prow .pname{font-weight:800;font-size:14px;min-width:52px}
+  .prow .pchips{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+  .prow .chip{background:#1d2748;border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:3px 6px;font-size:11px;color:#dbe4f7}
+  .prow .pnum{text-align:left;min-width:44px}
+  .prow .pnum b{font-size:15px}
+  .prow .pnum span{display:block;font-size:11px;color:var(--gold)}
+  details{margin-top:12px;color:var(--muted);font-size:14px;line-height:1.8}
+  summary{cursor:pointer;color:var(--txt);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="9" width="18" height="15" rx="3" fill="#ffcc4d"/><rect x="10" y="6" width="18" height="15" rx="3" fill="#4cc9f0"/></svg>
+      <span>أركيد</span>
+    </div>
+    <a class="back" href="index.html">رجوع للألعاب</a>
+  </div>
+
+  <section id="setup">
+    <h1>سكرو</h1>
+    <p class="sub">٤ كروت مقلوبة قدام كل واحد. بصّ على كارتين بس، وبدّل وارمي لحد ما تبقى مجموعك أقل واحد وتعلن «سكرو».</p>
+    <div class="card">
+      <div style="font-size:14px;color:var(--muted)">عدد اللاعبين</div>
+      <div class="count" id="countBox"></div>
+      <div class="names" id="names"></div>
+      <button class="primary" id="startBtn">ابدأ اللعب</button>
+    </div>
+    <details>
+      <summary>القواعد بسرعة</summary>
+      <div>
+        كل لاعب معاه ٤ كروت مقلوبة، وبيبص على كارتين منهم في الأول وبس.<br>
+        في دورك: اسحب من الكومة وبدّل بكارت من عندك أو ارميها، أو خد الكارت المكشوف من المرمى، أو ارمي كارت من إيدك لو نفس قيمة اللي على المرمى، أو العب كارت أمر.<br>
+        كروت الأوامر: ٧ و٨ بصّ على كارت من عندك، ٩ و١٠ بصّ على كارت عند أي لاعب، خد وهات تبديل من غير ما تشوف، عمياني تدّي وتاخد من غير ما تشوف، خد بس تدّي كارت وتقلل كروتك، كعب داير تشوف كارت من كل لاعب، البصرة ترمي أي كارت من إيدك، See &amp; Swap تشوف كارت عند حد وتاخده لو عجبك.<br>
+        النقط: الأرقام بقيمتها، كروت الأوامر ١٠، وكارت -١ بسالب واحد.<br>
+        لما حد يعلن «سكرو» كل واحد بياخد دور أخير، وبعدها كشف: الأقل بياخد صفر والباقي بياخدوا مجموعهم. لو اللي قال سكرو مش الأقل، نقطه بتتضاعف.<br>
+        ٥ جولات، والأقل مجموع في الآخر يكسب.
+      </div>
+    </details>
+  </section>
+
+  <section id="game" class="hidden">
+    <div class="hud">
+      <div class="who" id="who"></div>
+      <div class="round" id="roundLbl"></div>
+    </div>
+    <div class="opps" id="opps"></div>
+    <div class="center">
+      <div class="pile" id="deckPile"><div class="crd back">?</div><div class="lbl" id="deckLbl">الكومة</div></div>
+      <div class="pile" id="discPile"><div class="crd back">?</div><div class="lbl">المرمي</div></div>
+    </div>
+    <div class="hint">دوس على الكومة عشان تسحب، أو على المرمى عشان تاخده</div>
+    <div class="mine" id="mine"></div>
+    <div class="msg" id="msg"></div>
+    <div id="actions"></div>
+    <div class="log" id="log"></div>
+  </section>
+</div>
+
+<div class="over hidden" id="modal">
+  <div class="card">
+    <div id="modalTitle" style="font-size:18px;font-weight:800;text-align:center;margin-bottom:10px"></div>
+    <div id="modalBody"></div>
+    <div id="modalBtns"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  var COLORS=["#ffcc4d","#4cc9f0","#4ade80","#a78bfa"];
+  var NAMES=["لاعب 1","لاعب 2","لاعب 3","لاعب 4"];
+  var ROUNDS=5;
+
+  var S={phase:"setup",players:[],deck:[],discard:[],turn:0,skrewBy:null,finalTurns:0,
+         round:1,totals:[],pending:null,msg:"",log:"",viewer:0};
+
+  // ---------- deck ----------
+  function buildDeck(){
+    var d=[],i,j;
+    function add(card,n){ for(j=0;j<n;j++) d.push(Object.assign({},card)); }
+    for(i=1;i<=6;i++) add({t:"num",v:i,label:String(i)},4);
+    add({t:"peekOwn",v:7,label:"٧"},4);
+    add({t:"peekOwn",v:8,label:"٨"},4);
+    add({t:"peekOther",v:9,label:"٩"},4);
+    add({t:"peekOther",v:10,label:"١٠"},4);
+    add({t:"swap",v:10,label:"خد وهات"},4);
+    add({t:"blindGive",v:10,label:"عمياني"},4);
+    add({t:"giveOnly",v:10,label:"خد بس"},4);
+    add({t:"seeAll",v:10,label:"كعب داير"},4);
+    add({t:"basra",v:10,label:"البصرة"},4);
+    add({t:"seeSwap",v:10,label:"See & Swap"},4);
+    add({t:"minus",v:-1,label:"-١"},4);
+    for(i=0;i<d.length;i++){ d[i].id=i; d[i].knownBy=[]; }
+    return d;
+  }
+  function shuffle(a){ for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;} return a; }
+  function points(c){ return c.t==="minus"?-1:(c.t==="num"?c.v:10); }
+  function isCmd(c){ return c.t!=="num"; }
+  function label(c){ return c.label; }
+
+  // ---------- setup ----------
+  var playerCount=2;
+  function renderSetup(){
+    var cb=$("countBox"); cb.innerHTML="";
+    [2,3,4].forEach(function(n){
+      var b=document.createElement("button"); b.textContent=n+" لاعبين";
+      if(n===playerCount)b.className="on";
+      b.addEventListener("click",function(){ playerCount=n; renderSetup(); });
+      cb.appendChild(b);
+    });
+    var box=$("names"); var vals=Array.prototype.map.call(box.querySelectorAll("input"),function(i){return i.value;});
+    box.innerHTML="";
+    for(var i=0;i<playerCount;i++){
+      var row=document.createElement("div"); row.className="nameRow";
+      var dot=document.createElement("span"); dot.className="dot"; dot.style.background=COLORS[i];
+      var inp=document.createElement("input"); inp.type="text"; inp.maxLength=12;
+      inp.value=vals[i]||NAMES[i]; inp.setAttribute("aria-label","اسم اللاعب "+(i+1));
+      row.appendChild(dot); row.appendChild(inp); box.appendChild(row);
+    }
+  }
+
+  function start(names){
+    S.players=names.slice(0,playerCount).map(function(nm,i){
+      return {name:(nm||"").trim()||NAMES[i],cards:[],score:0};
+    });
+    S.totals=S.players.map(function(){return 0;});
+    S.round=1;
+    $("setup").classList.add("hidden");
+    $("game").classList.remove("hidden");
+    newRound();
+  }
+
+  function newRound(){
+    S.deck=shuffle(buildDeck());
+    S.discard=[];
+    S.skrewBy=null; S.finalTurns=0; S.pending=null;
+    S.players.forEach(function(p){ p.cards=[]; });
+    for(var k=0;k<4;k++){
+      S.players.forEach(function(p){ p.cards.push(S.deck.pop()); });
+    }
+    S.discard.push(S.deck.pop());
+    S.turn=0; S.viewer=0;
+    S.phase="peek";
+    S.peekQueue=S.players.map(function(_,i){return i;});
+    S.peekLeft=2;
+    S.msg="بص على كارتين من كروتك، وبعدين سلّم الموبايل للي بعدك";
+    nextPeek();
+  }
+
+  // ---------- peeking ----------
+  function nextPeek(){
+    if(!S.peekQueue.length){ S.phase="turn"; beginTurn(); return; }
+    S.viewer=S.peekQueue[0];
+    S.peekLeft=2;
+    handoff(S.players[S.viewer].name,"بص على كارتين من كروتك",function(){
+      S.msg="دوس على كارتين عشان تبص عليهم";
+      render();
+    });
+  }
+  function doPeek(idx){
+    if(S.phase!=="peek")return;
+    var p=S.players[S.viewer], c=p.cards[idx];
+    if(!c)return;
+    if(c.knownBy.indexOf(S.viewer)<0)c.knownBy.push(S.viewer);
+    S.peekLeft--;
+    if(S.peekLeft<=0){
+      S.peekQueue.shift();
+      if(S.peekQueue.length){ render(); nextPeek(); }
+      else { S.phase="turn"; beginTurn(); }
+    } else render();
+  }
+
+  // ---------- handoff ----------
+  function handoff(name,sub,after){
+    var m=$("modal");
+    $("modalTitle").textContent="سلّم الموبايل لـ "+name;
+    $("modalBody").innerHTML='<div style="color:var(--muted);font-size:14px;text-align:center;line-height:1.7">'+sub+'</div>';
+    var btns=$("modalBtns"); btns.innerHTML="";
+    var b=document.createElement("button"); b.className="primary"; b.textContent="أنا "+name;
+    b.addEventListener("click",function(){ m.classList.add("hidden"); if(after)after(); });
+    btns.appendChild(b);
+    m.classList.remove("hidden");
+  }
+
+  // ---------- turn flow ----------
+  function beginTurn(){
+    S.pending=null;
+    var p=S.players[S.turn];
+    S.viewer=S.turn;
+    handoff(p.name,"دورك يا "+p.name,function(){
+      S.phase="turn";
+      S.msg=S.skrewBy!==null?"آخر دور — مفيش إعلان سكرو تاني":"اسحب من الكومة أو خد المرمى، دوس على كارت أمر تلعبه، أو اعلن سكرو";
+      render();
+    });
+  }
+
+  function nextTurn(){
+    if(S.skrewBy!==null){
+      if(S.finalQueue&&S.finalQueue.length){ S.turn=S.finalQueue.shift(); beginTurn(); return; }
+      reveal(); return;
+    }
+    S.turn=(S.turn+1)%S.players.length;
+    beginTurn();
+  }
+
+  function drawDeck(){
+    if(S.phase!=="turn"||S.pending)return;
+    if(!S.deck.length) recycle();
+    if(!S.deck.length){ S.msg="مفيش كروت"; render(); return; }
+    S.pending={kind:"drawn",card:S.deck.pop()};
+    S.phase="holding";
+    S.msg="الكارت اللي سحبته: "+label(S.pending.card)+" — بدّله بكارت من عندك ولا ارميه";
+    render();
+  }
+
+  function takeDiscard(){
+    if(S.phase!=="turn"||S.pending)return;
+    if(!S.discard.length)return;
+    S.pending={kind:"taken",card:S.discard.pop()};
+    S.phase="holding";
+    S.msg="خدت "+label(S.pending.card)+" من المرمى — لازم تبدّله بكارت من عندك";
+    render();
+  }
+
+  function recycle(){
+    if(S.discard.length<2)return;
+    var top=S.discard.pop();
+    S.deck=shuffle(S.discard.slice());
+    S.discard=[top];
+    S.log="الكومة خلصت، المرمي اتقلب كومة جديدة";
+  }
+
+  function swapIn(idx){
+    if(S.phase!=="holding")return;
+    var p=S.players[S.turn];
+    var out=p.cards[idx];
+    if(!out)return;
+    p.cards[idx]=S.pending.card;
+    S.discard.push(out);
+    S.pending=null; S.phase="turn";
+    S.msg="بدّلت "+label(out)+" بـ "+label(p.cards[idx]);
+    nextTurn();
+  }
+
+  function discardDrawn(){
+    if(S.phase!=="holding")return;
+    if(S.pending.kind==="taken"){ S.msg="الكارت اللي خدته من المرمى لازم تبدّله"; render(); return; }
+    S.discard.push(S.pending.card);
+    S.pending=null; S.phase="turn";
+    S.msg="رميت الكارت اللي سحبته";
+    nextTurn();
+  }
+
+  function discardFromHand(idx){
+    if(S.phase!=="turn"||S.pending)return;
+    var p=S.players[S.turn], c=p.cards[idx];
+    if(!c)return;
+    var top=S.discard[S.discard.length-1];
+    var same = top && ((top.t==="num"&&c.t==="num"&&top.v===c.v) || label(top)===label(c));
+    if(!same){
+      S.msg="مش نفس قيمة اللي على المرمى"; render(); return;
+    }
+    p.cards.splice(idx,1);
+    S.discard.push(c);
+    S.msg="رميت "+label(c)+" من إيدك";
+    nextTurn();
+  }
+
+  function callSkrew(){
+    if(S.phase!=="turn"||S.pending)return;
+    if(S.skrewBy!==null){ S.msg="سكرو اتقال خلاص"; render(); return; }
+    S.skrewBy=S.turn;
+    S.finalQueue=[];
+    for(var k=1;k<S.players.length;k++) S.finalQueue.push((S.turn+k)%S.players.length);
+    S.msg=S.players[S.turn].name+" قال سكرو! كل واحد ليه دور أخير";
+    render();
+    nextTurn();
+  }
+
+  // ---------- command cards ----------
+  function playCommand(idx){
+    if(S.phase!=="turn"||S.pending)return;
+    var p=S.players[S.turn], c=p.cards[idx];
+    if(!c||!isCmd(c))return;
+    if(c.t==="minus"){ S.msg="كارت -١ بيتحسب في الآخر، مش بيتلعب"; render(); return; }
+    S.pending={kind:"cmd",card:c,idx:idx,step:null,target:null};
+    var t=c.t;
+    if(t==="peekOwn"){ S.msg="دوس على كارت من كروتك عشان تبص عليه"; S.phase="pick"; render(); return; }
+    if(t==="peekOther"){ S.msg="اختار كارت من كروت أي خصم"; S.phase="pick"; render(); return; }
+    if(t==="seeAll"){ doSeeAll(); return; }
+    if(t==="basra"){ S.msg="دوس على أي كارت في إيدك عشان ترميه"; S.phase="pick"; render(); return; }
+    if(t==="swap"){ S.msg="اختار كارت من كروتك عشان تبدّله"; S.phase="pick"; render(); return; }
+    if(t==="blindGive"){ S.msg="اختار كارت من كروتك تدّيه"; S.phase="pick"; render(); return; }
+    if(t==="giveOnly"){ S.msg="اختار كارت من كروتك تدّيه"; S.phase="pick"; render(); return; }
+    if(t==="seeSwap"){ S.msg="اختار كارت من كروت خصم عشان تبص عليه"; S.phase="pick"; render(); return; }
+  }
+
+  function finishCommand(){
+    var p=S.players[S.turn];
+    if(S.pending&&S.pending.idx!=null){
+      var i=p.cards.indexOf(S.pending.card);
+      if(i>=0) p.cards.splice(i,1);
+      S.discard.push(S.pending.card);
+    }
+    S.pending=null; S.phase="turn";
+    nextTurn();
+  }
+
+  function doSeeAll(){
+    var lines=[];
+    S.players.forEach(function(pl,i){
+      if(i===S.turn)return;
+      pl.cards.forEach(function(c){ if(c.knownBy.indexOf(S.turn)<0)c.knownBy.push(S.turn); });
+      lines.push(pl.name+": "+pl.cards.map(label).join(" / "));
+    });
+    showModal("كعب داير",lines.join("<br>"),"قفل",function(){ finishCommand(); });
+  }
+
+  function showModal(title,html,btn,cb){
+    $("modalTitle").textContent=title;
+    $("modalBody").innerHTML='<div style="font-size:15px;line-height:1.9;text-align:center">'+html+'</div>';
+    var btns=$("modalBtns"); btns.innerHTML="";
+    var b=document.createElement("button"); b.className="primary"; b.textContent=btn;
+    b.addEventListener("click",function(){ $("modal").classList.add("hidden"); if(cb)cb(); });
+    btns.appendChild(b);
+    $("modal").classList.remove("hidden");
+  }
+
+  function pickCommandTarget(owner,idx){
+    var t=S.pending.card.t, me=S.turn, p=S.players[me];
+    var card=S.players[owner].cards[idx];
+    if(!card)return;
+    if(t==="peekOwn"&&owner!==me){ S.msg="ده كارت حد تاني"; render(); return; }
+    if(t==="basra"&&owner!==me){ S.msg="البصرة على كروتك انت"; render(); return; }
+    if(t==="peekOther"&&owner===me){ S.msg="اختار كارت عند خصم"; render(); return; }
+    if(t==="peekOther"||t==="peekOwn"){
+      if(card.knownBy.indexOf(me)<0)card.knownBy.push(me);
+      showModal("بص كده","الكارت: <b style='font-size:22px'>"+label(card)+"</b>","قفل",function(){ finishCommand(); });
+      return;
+    }
+    if(t==="basra"){
+      p.cards.splice(idx,1);
+      S.discard.push(card);
+      S.msg="البصرة: رميت "+label(card);
+      finishCommand(); return;
+    }
+    if(t==="swap"||t==="blindGive"||t==="giveOnly"){
+      if(owner!==me){ S.msg="اختار كارت من كروتك انت"; render(); return; }
+      S.pending.give=idx; S.pending.step="target";
+      if(t==="giveOnly"||t==="blindGive"||t==="swap"){ S.msg="دلوقتي اختار اللاعب اللي هتبدّل معاه"; S.phase="pickPlayer"; render(); return; }
+    }
+    if(t==="seeSwap"){
+      if(owner===me){ S.msg="اختار كارت عند خصم"; render(); return; }
+      card.knownBy.push(me);
+      var me2=S.turn;
+      S.pending.seen={owner:owner,idx:idx};
+      showModal("بص كده","الكارت اللي عند "+S.players[owner].name+": <b style='font-size:22px'>"+label(card)+"</b>",
+        "هاته وخد كارت مني",function(){
+          S.pending.step="give"; S.msg="اختار كارت من كروتك تدّيه"; S.phase="pick"; render();
+        });
+      return;
+    }
+  }
+
+  function pickPlayer(idx){
+    var t=S.pending.card.t, me=S.turn, p=S.players[me];
+    if(idx===me){ S.msg="اختار لاعب تاني"; render(); return; }
+    var opp=S.players[idx];
+    var giveIdx=S.pending.give;
+    var myCard=p.cards[giveIdx];
+    if(!myCard)return;
+    if(t==="giveOnly"){
+      p.cards.splice(giveIdx,1);
+      opp.cards.push(myCard);
+      S.msg="اديته "+label(myCard)+" لـ "+opp.name;
+      finishCommand(); return;
+    }
+    if(t==="blindGive"){
+      var takeIdx=Math.floor(Math.random()*opp.cards.length);
+      var theirCard=opp.cards[takeIdx];
+      p.cards.splice(giveIdx,1);
+      opp.cards.splice(takeIdx,1);
+      p.cards.push(theirCard);
+      opp.cards.push(myCard);
+      S.msg="اديته "+label(myCard)+" وخدت منه كارت من غير ما تشوفه";
+      finishCommand(); return;
+    }
+    if(t==="swap"){
+      // pick which of their cards: show their slots again
+      S.pending.target=idx;
+      S.phase="pick";
+      S.msg="اختار كارت من كروت "+opp.name+" عشان تبدّله";
+      render(); return;
+    }
+  }
+
+  function doSwapWith(owner,idx){
+    var me=S.turn, p=S.players[me], opp=S.players[owner];
+    var giveIdx=S.pending.give, myCard=p.cards[giveIdx], theirCard=opp.cards[idx];
+    p.cards.splice(giveIdx,1); opp.cards.splice(idx,1);
+    p.cards.push(theirCard); opp.cards.push(myCard);
+    S.msg="بدّلت "+label(myCard)+" بـ كارت من عند "+opp.name;
+    finishCommand();
+  }
+
+  // ---------- reveal & score ----------
+  function reveal(){
+    S.phase="reveal";
+    var rows=[],totals=[];
+    S.players.forEach(function(p,i){
+      var t=p.cards.reduce(function(a,c){return a+points(c);},0);
+      totals.push(t);
+      rows.push({name:p.name,total:t,cards:p.cards.map(label)});
+    });
+    var min=Math.min.apply(null,totals);
+    var html="";
+    rows.forEach(function(r,i){
+      var gain=(r.total===min)?0:r.total;
+      if(S.skrewBy===i&&r.total!==min) gain=r.total*2;
+      S.players[i].score=gain;
+      var chips=r.cards.map(function(cb){ return "<span class='chip'>"+cb+"</span>"; }).join("");
+      html+="<div class='prow'>"+
+        "<div class='pname'>"+r.name+"</div>"+
+        "<div class='pchips'>"+chips+"</div>"+
+        "<div class='pnum'><b>"+r.total+"</b><span>+"+gain+"</span></div>"+
+        "</div>";
+    });
+    S.players.forEach(function(p,i){ S.totals[i]+=p.score; });
+    var note="";
+    if(S.skrewBy!==null){
+      var ok=rows[S.skrewBy].total===min;
+      note=ok?S.players[S.skrewBy].name+" قال سكرو وكان صح.":S.players[S.skrewBy].name+" قال سكرو وكان غلط، نقطه اتضاعفت.";
+    }
+    var last=(S.round>=ROUNDS);
+    var title=last?"خلاص الماتش":"آخر الجولة "+S.round;
+    var extra="<div style='color:#9aa6c2;font-size:13px;margin-top:10px;text-align:center'>"+note+"</div>";
+    if(last){
+      var best=Math.min.apply(null,S.totals);
+      var winners=S.players.filter(function(_,i){return S.totals[i]===best;}).map(function(p){return p.name;});
+      extra+="<div class='big' style='color:var(--gold);font-size:26px'>"+winners.join(" و ")+" كسب!</div>";
+    }
+    showModal(title,html+extra,last?"لعبة جديدة":"الجولة الجاية",function(){
+      if(last){ location.reload(); return; }
+      S.round++; newRound();
+    });
+    render();
+  }
+
+  // ---------- render ----------
+  function cardEl(c,faceUp,cls){
+    var d=document.createElement("div");
+    d.className="slot "+(faceUp?"face":"")+(faceUp&&isCmd(c)?" cmd":"")+(faceUp&&c.t==="minus"?" minus":"")+(cls||"");
+    d.textContent=faceUp?label(c):"";
+    if(!faceUp)d.innerHTML="";
+    return d;
+  }
+
+  function render(){
+    if(!S.players.length)return;
+    var v=S.viewer;
+    $("who").textContent=S.players[S.turn]?("دور "+S.players[S.turn].name):"";
+    $("roundLbl").textContent="جولة "+S.round+" من "+ROUNDS;
+    // opponents
+    var box=$("opps"); box.innerHTML="";
+    S.players.forEach(function(p,i){
+      if(i===v)return;
+      var row=document.createElement("div"); row.className="opp";
+      var nm=document.createElement("div"); nm.className="nm"; nm.textContent=p.name;
+      var slots=document.createElement("div"); slots.className="slots";
+      p.cards.forEach(function(c,ci){
+        var known=c.knownBy.indexOf(v)>=0;
+        var el=cardEl(c,known);
+        el.addEventListener("click",function(){ onSlotClick(i,ci); });
+        slots.appendChild(el);
+      });
+      row.appendChild(nm); row.appendChild(slots); box.appendChild(row);
+    });
+    // piles
+    var dp=$("deckPile");
+    dp.innerHTML='<div class="crd back">'+(S.deck.length||0)+'</div><div class="lbl">الكومة</div>';
+    dp.onclick=function(){ if(S.phase==="turn"&&!S.pending)drawDeck(); };
+    var xp=$("discPile"); var top=S.discard[S.discard.length-1];
+    xp.innerHTML="";
+    if(top){
+      var cd=document.createElement("div");
+      cd.className="crd face"+(isCmd(top)?" cmd":"")+(top.t==="minus"?" minus":"");
+      cd.textContent=label(top);
+      xp.appendChild(cd);
+    } else { var e=document.createElement("div"); e.className="crd back"; xp.appendChild(e); }
+    var lbl=document.createElement("div"); lbl.className="lbl"; lbl.textContent="المرمي"; xp.appendChild(lbl);
+    xp.onclick=function(){ if(S.phase==="turn"&&!S.pending)takeDiscard(); };
+    // my hand
+    var mine=$("mine"); mine.innerHTML="";
+    var me=S.players[v];
+    me.cards.forEach(function(c,ci){
+      var known=c.knownBy.indexOf(v)>=0;
+      var el=cardEl(c,known);
+      el.addEventListener("click",function(){ onSlotClick(v,ci); });
+      mine.appendChild(el);
+    });
+    if(S.pending&&S.pending.kind==="drawn"||S.pending&&S.pending.kind==="taken"){
+      var held=document.createElement("div");
+      held.className="slot face"+(isCmd(S.pending.card)?" cmd":"");
+      held.style.width="64px";held.style.height="88px";held.style.fontSize="20px";
+      held.textContent=label(S.pending.card);
+      mine.appendChild(held);
+    }
+    // actions
+    var acts=$("actions"); acts.innerHTML="";
+    if(S.phase==="holding"){
+      addBtn(acts,"ارمي الكارت ده",function(){ discardDrawn(); },false);
+      addBtn(acts,"إلغاء",function(){ if(S.pending.kind==="taken")S.discard.push(S.pending.card); else S.deck.push(S.pending.card); S.pending=null;S.phase="turn";S.msg="";render(); },true);
+    } else if(S.phase==="turn"&&!S.pending){
+      if(S.skrewBy===null) addBtn(acts,"سكرو!",callSkrew,false);
+    } else if(S.phase==="pickPlayer"){
+      S.players.forEach(function(pl,pi){
+        if(pi===S.turn)return;
+        addBtn(acts,"مع "+pl.name,function(){ pickPlayer(pi); },true);
+      });
+    }
+    $("msg").textContent=S.msg||"";
+    $("log").textContent=S.log||"";
+  }
+
+  function addBtn(box,text,fn,ghost){
+    var b=document.createElement("button");
+    b.className=ghost?"ghost":"primary";
+    b.textContent=text;
+    b.addEventListener("click",fn);
+    box.appendChild(b);
+  }
+
+  function onSlotClick(owner,idx){
+    if(S.phase==="peek"){ if(owner===S.viewer)doPeek(idx); return; }
+    if(S.phase==="holding"){ if(owner===S.turn)swapIn(idx); return; }
+    if(S.phase==="pick"){
+      if(S.pending&&S.pending.card.t==="swap"&&S.pending.target!=null&&owner===S.pending.target){ doSwapWith(owner,idx); return; }
+      if(S.pending&&S.pending.card.t==="seeSwap"&&S.pending.step==="give"){ if(owner===S.turn){ S.pending.give=idx; doSeeSwapTake(); } return; }
+      pickCommandTarget(owner,idx); return;
+    }
+    if(S.phase==="turn"&&!S.pending){
+      // tapping own card at start of turn: try discard-same-value
+      if(owner===S.turn) discardFromHand(idx);
+      return;
+    }
+  }
+
+  function doSeeSwapTake(){
+    var st=S.pending, me=S.turn;
+    var opp=S.players[st.seen.owner], theirCard=opp.cards[st.seen.idx];
+    var p=S.players[me], myCard=p.cards[st.give];
+    opp.cards.splice(st.seen.idx,1); p.cards.splice(st.give,1);
+    p.cards.push(theirCard); opp.cards.push(myCard);
+    S.msg="خدت "+label(theirCard)+" من "+opp.name+" واديته "+label(myCard);
+    finishCommand();
+  }
+
+  // expose command play buttons: tap own command card plays it
+  var origOnSlot=onSlotClick;
+  onSlotClick=function(owner,idx){
+    if(S.phase==="turn"&&!S.pending&&owner===S.turn){
+      var c=S.players[S.turn].cards[idx];
+      if(c&&isCmd(c)&&c.t!=="minus"){ playCommand(idx); return; }
+    }
+    origOnSlot(owner,idx);
+  };
+
+  // ---------- boot ----------
+  renderSetup();
+  $("startBtn").addEventListener("click",function(){
+    start(Array.prototype.map.call($("names").querySelectorAll("input"),function(i){return i.value;}));
+  });
+
+  window.Skrew={
+    state:function(){return {phase:S.phase,turn:S.turn,round:S.round,deck:S.deck.length,
+      discard:S.discard.map(label),players:S.players.map(function(p){return {name:p.name,cards:p.cards.map(label),known:p.cards.map(function(c){return c.knownBy.slice();})};}),
+      totals:S.totals,skrewBy:S.skrewBy,msg:S.msg,viewer:S.viewer};},
+    start:start, draw:drawDeck, take:takeDiscard, skrew:callSkrew,
+    quick:function(names){
+      start(names);
+      S.players.forEach(function(pl,pi){ pl.cards[0].knownBy.push(pi); pl.cards[2].knownBy.push(pi); });
+      S.peekQueue=[]; S.phase="turn"; S.turn=0; S.viewer=0;
+      S.msg="اسحب من الكومة أو خد المرمى، دوس على كارت أمر تلعبه، أو اعلن سكرو";
+      $("modal").classList.add("hidden"); render();
+    },
+    hideModal:function(){ $("modal").classList.add("hidden"); },
+    revealNow:function(){ reveal(); },
+    points:function(){ return S.players.map(function(p){return p.cards.reduce(function(a,c){return a+points(c);},0);}); },
+    setTurn:function(i){ S.turn=i; S.viewer=i; render(); },
+    tap:onSlotClick, deckSize:function(){return S.deck.length;},
+    force:function(fn){ fn(S); render(); }
+  };
+})();
+</script>
+</body>
+</html>
