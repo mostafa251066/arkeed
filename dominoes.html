@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>الدومينو — أركيد</title>
+<meta name="description" content="دومينو لاتنين لأربعة لاعبين على نفس الموبايل. العب طوبة، اقفل الطرفين، واكسب الجولة.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1020'/%3E%3Crect x='8' y='20' width='16' height='4' rx='1.5' fill='%23ffcc4d'/%3E%3Crect x='10' y='14' width='12' height='4' rx='1.5' fill='%234cc9f0'/%3E%3Crect x='12' y='8' width='8' height='4' rx='1.5' fill='%23e4572e'/%3E%3C/svg%3E">
+<style>
+  :root{--bg:#0b1020;--card:#16203c;--line:rgba(255,255,255,.10);--txt:#eef2ff;--muted:#9aa6c2;
+        --gold:#ffcc4d;--blue:#4cc9f0;--red:#e4572e;--green:#4ade80;--violet:#a78bfa}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:radial-gradient(1200px 600px at 50% -10%,#1b2547 0%,var(--bg) 60%);color:var(--txt);
+       font-family:"Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:560px;margin:0 auto;padding:14px 14px 26px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px}
+  .brand svg{width:26px;height:26px}
+  .back{color:var(--muted);text-decoration:none;font-size:14px;border-bottom:1px solid rgba(255,255,255,.16);padding-bottom:2px}
+  h1{font-size:22px;margin:6px 0 4px}
+  p.sub{color:var(--muted);margin:0 0 14px;font-size:14px;line-height:1.7}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  .pill{border:1px solid var(--line);border-radius:12px;padding:10px 16px;background:#1b2444;font-weight:700;font-size:15px}
+  .pill[aria-pressed="true"]{background:var(--gold);color:#20180a;border-color:transparent}
+  .names{display:grid;gap:8px;margin-top:12px}
+  .nameRow{display:flex;align-items:center;gap:8px}
+  .dot{width:16px;height:16px;border-radius:50%;flex:0 0 auto}
+  .nameRow input{flex:1;background:#0f1730;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px}
+  .primary{display:block;width:100%;margin-top:14px;background:var(--gold);color:#20180a;border-radius:14px;padding:15px;font-weight:800;font-size:17px;text-align:center}
+  .ghost{display:block;width:100%;margin-top:10px;background:#1b2444;border:1px solid var(--line);border-radius:14px;padding:14px;font-weight:700;text-align:center}
+  .scores{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .sc{display:flex;align-items:center;gap:6px;background:#1b2444;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;color:var(--muted)}
+  .sc b{color:var(--txt);font-size:14px}
+  .board{background:#0f1730;border:1px solid var(--line);border-radius:14px;padding:10px;min-height:110px;
+         display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;justify-content:center}
+  .ends{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:13px;color:var(--muted)}
+  .tile{background:#f5efe3;border-radius:8px;padding:4px;display:flex;gap:4px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+  .tile .half{width:26px;height:26px;background:#fff;border-radius:5px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:3px}
+  .pip{width:5px;height:5px;border-radius:50%;background:#1a1a1a;align-self:center;justify-self:center}
+  .hand{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .hand .tile{cursor:pointer;border:2px solid transparent}
+  .hand .tile.ok{border-color:var(--gold)}
+  .hand .tile.dead{opacity:.35}
+  .turnbar{display:flex;align-items:center;gap:8px;font-weight:700;margin:6px 0 10px}
+  .over{position:fixed;inset:0;background:rgba(6,9,20,.9);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+  .over .card{max-width:420px;width:100%;text-align:center}
+  .hidden{display:none!important}
+  details{margin-top:14px;color:var(--muted);font-size:14px;line-height:1.8}
+  summary{cursor:pointer;color:var(--txt);font-weight:700}
+  .msg{min-height:22px;color:var(--muted);font-size:14px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="8" y="20" width="16" height="4" rx="1.5" fill="#ffcc4d"/><rect x="10" y="14" width="12" height="4" rx="1.5" fill="#4cc9f0"/><rect x="12" y="8" width="8" height="4" rx="1.5" fill="#e4572e"/></svg>
+      <span>أركيد</span>
+    </div>
+    <a class="back" href="index.html">رجوع للألعاب</a>
+  </div>
+
+  <section id="setup">
+    <h1>الدومينو</h1>
+    <p class="sub">من ٢ لـ ٤ لاعبين على نفس الموبايل. كل واحد بيلعب بورقه المستخبي، فالموبايل بيتنقل بين اللاعبين.</p>
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:8px">عدد اللاعبين</div>
+      <div class="row" id="counts" role="group" aria-label="عدد اللاعبين">
+        <button class="pill" data-n="2" aria-pressed="true">٢</button>
+        <button class="pill" data-n="3" aria-pressed="false">٣</button>
+        <button class="pill" data-n="4" aria-pressed="false">٤</button>
+      </div>
+      <div class="names" id="names"></div>
+      <button class="primary" id="startBtn">ابدأ اللعب</button>
+    </div>
+  </section>
+
+  <section id="game" class="hidden">
+    <div class="scores" id="scores"></div>
+    <div class="turnbar"><span class="dot" id="turnDot"></span><span id="turnName">لاعب ١</span><span style="color:var(--muted);font-weight:400;font-size:13px" id="tilesLeft"></span></div>
+    <div class="board" id="board"></div>
+    <div class="ends"><span id="leftEnd">—</span><span id="rightEnd">—</span></div>
+    <div class="msg" id="msg"></div>
+    <div class="hand" id="hand"></div>
+    <button class="ghost" id="drawBtn" style="display:none">اسحب طوبة</button>
+    <button class="ghost" id="passBtn" style="display:none">باص</button>
+    <details>
+      <summary>إزاي تلعب</summary>
+      <div>
+        كل لاعب بياخد ٧ طوب (٥ لو ٣ أو ٤ لاعبين). اللي عنده دبل ٦ بيبدأ، ولو محدش عنده، أصغر دبل.<br>
+        في دورك حطّ طوبة طرفها بيطابق واحد من طرفي السلسلة.<br>
+        لو مش عندك طوبة تنفع، اسحب من المخزون. لو المخزون خلص، باص.<br>
+        أول واحد يخلص ورقته يكسب الجولة، وبياخد مجموع نقط اللي معاهم.<br>
+        لو اللعب اتقفل ومحدش عنده حاجة، اللي نقطه أقل هو اللي يكسب الجولة.<br>
+        أول واحد يوصل ١٠٠ نقطة يكسب الماتش.
+      </div>
+    </details>
+    <button class="back" id="restart" style="margin-top:14px">لعبة جديدة</button>
+  </section>
+</div>
+
+<div class="over hidden" id="handoff">
+  <div class="card">
+    <div style="color:var(--muted);font-size:14px;margin-bottom:6px">ادّي الموبايل لـ</div>
+    <h2 id="handoffName" style="margin:0 0 14px;font-size:24px"></h2>
+    <button class="primary" id="handoffBtn">أنا فلان — افتح ورقي</button>
+  </div>
+</div>
+
+<div class="over hidden" id="over">
+  <div class="card">
+    <h2 id="overTitle" style="margin:4px 0 8px;font-size:22px"></h2>
+    <div id="overBody" style="color:var(--muted);font-size:14px;line-height:1.8"></div>
+    <button class="primary" id="overBtn">كمّل</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var COLORS=["#ffcc4d","#4cc9f0","#4ade80","#a78bfa"];
+  var PIPS={0:[],1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+  var state={phase:"setup",players:[],board:[],boneyard:[],turn:0,left:null,right:null,passes:0,msg:"",reveal:false};
+  var $=function(id){return document.getElementById(id);};
+
+  function fullSet(){
+    var t=[];
+    for(var a=0;a<=6;a++) for(var b=a;b<=6;b++) t.push([a,b]);
+    return t;
+  }
+  function shuffle(a){
+    for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var x=a[i];a[i]=a[j];a[j]=x;}
+    return a;
+  }
+  function pips(n){var h=document.createElement("div");h.className="half";
+    var cells=[];
+    for(var i=0;i<9;i++){var d=document.createElement("span");d.className="pip";
+      if(PIPS[n].indexOf(i)===-1){d.style.visibility="hidden";}cells.push(d);h.appendChild(d);}
+    return h;}
+  function tileEl(t,cls){
+    var d=document.createElement("div");d.className="tile"+(cls?" "+cls:"");
+    d.appendChild(pips(t[0]));d.appendChild(pips(t[1]));return d;
+  }
+  function fits(t,side){
+    var v=side==="L"?state.left:state.right;
+    return t[0]===v||t[1]===v;
+  }
+  function playable(t){ if(!state.board.length) return true; return fits(t,"L")||fits(t,"R"); }
+
+  function renderScores(){
+    var box=$("scores");box.innerHTML="";
+    state.players.forEach(function(p,i){
+      var d=document.createElement("div");d.className="sc";
+      var dot=document.createElement("span");dot.className="dot";dot.style.background=p.color;dot.style.width="10px";dot.style.height="10px";
+      var nm=document.createElement("span");nm.textContent=p.name;
+      var sc=document.createElement("b");sc.textContent=p.score;
+      d.appendChild(dot);d.appendChild(nm);d.appendChild(sc);
+      if(i===state.turn)d.style.borderColor=p.color;
+      box.appendChild(d);
+    });
+  }
+
+  function render(){
+    var b=$("board");b.innerHTML="";
+    state.board.forEach(function(t){b.appendChild(tileEl(t));});
+    $("leftEnd").textContent=state.board.length?("طرف: "+state.left):"—";
+    $("rightEnd").textContent=state.board.length?("طرف: "+state.right):"—";
+    $("msg").textContent=state.msg||"";
+    renderScores();
+    var p=state.players[state.turn];
+    if(!p)return;
+    $("turnDot").style.background=p.color;
+    $("turnName").textContent="دور "+p.name;
+    $("tilesLeft").textContent=" · "+p.hand.length+" طوبة معاك · المخزون "+state.boneyard.length;
+    var hand=$("hand");hand.innerHTML="";
+    if(!state.reveal){
+      $("drawBtn").style.display="none";
+      $("passBtn").style.display="none";
+      return;
+    }
+    p.hand.forEach(function(t,i){
+      var el=tileEl(t,playable(t)?"ok":"dead");
+      el.addEventListener("click",function(){ tryPlay(i); });
+      hand.appendChild(el);
+    });
+    var any=p.hand.some(playable);
+    $("drawBtn").style.display=(!any&&state.boneyard.length)?"block":"none";
+    $("passBtn").style.display=(!any&&!state.boneyard.length)?"block":"none";
+  }
+
+  function sortHand(p){ p.hand.sort(function(x,y){ return (y[0]+y[1])-(x[0]+x[1]); }); }
+
+  function tryPlay(i){
+    if(state.phase!=="play")return;
+    var p=state.players[state.turn], t=p.hand[i];
+    if(!playable(t)){ state.msg="الطوبة دي مش بتنفع على الأطراف."; render(); return; }
+    var canL=state.board.length?fits(t,"L"):false, canR=state.board.length?fits(t,"R"):false;
+    if(!state.board.length){ place(i,"R"); return; }
+    if(canL&&canR&&state.left!==state.right){ askSide(i); return; }
+    if(canL&&!canR){ place(i,"L"); return; }
+    place(i,"R");
+  }
+
+  function askSide(i){
+    var p=state.players[state.turn], t=p.hand[i];
+    var over=$("over");$("over").classList.remove("hidden");
+    $("overTitle").textContent="تحطها فين؟";
+    $("overBody").textContent="الطوبة "+t[0]+"-"+t[1]+" بتنفع على الطرفين ("+state.left+" و "+state.right+").";
+    var btn=$("overBtn");btn.textContent="الشمال ("+state.left+")";
+    btn.onclick=function(){
+      // second option
+      if(btn.dataset.mode==="L"){ $("over").classList.add("hidden"); place(i,"L"); return; }
+      btn.dataset.mode="L"; btn.textContent="اليمين ("+state.right+")";
+    };
+    btn.dataset.mode="R";
+  }
+
+  function place(i,side){
+    var p=state.players[state.turn], t=p.hand.splice(i,1)[0];
+    if(!state.board.length){ state.board.push(t); state.left=t[0]; state.right=t[1]; }
+    else if(side==="L"){
+      if(t[0]===state.left){ state.board.unshift([t[1],t[0]]); state.left=t[1]; }
+      else { state.board.unshift([t[0],t[1]]); state.left=t[0]; }
+    } else {
+      if(t[0]===state.right){ state.board.push([t[0],t[1]]); state.right=t[1]; }
+      else { state.board.push([t[1],t[0]]); state.right=t[0]; }
+    }
+    state.passes=0;
+    state.msg="";
+    $("over").classList.add("hidden");
+    if(p.hand.length===0){ roundEnd(p); return; }
+    nextTurn();
+  }
+
+  function nextTurn(){
+    state.turn=(state.turn+1)%state.players.length;
+    state.reveal=false;
+    state.msg="دور "+state.players[state.turn].name;
+    showHandoff();
+    render();
+  }
+
+  function showHandoff(){
+    var p=state.players[state.turn];
+    if(!p)return;
+    $("handoffName").textContent=p.name;
+    $("handoffName").style.color=p.color;
+    $("handoff").classList.remove("hidden");
+  }
+
+  function draw(){
+    var p=state.players[state.turn];
+    if(!state.boneyard.length)return;
+    var t=state.boneyard.pop();
+    p.hand.push(t);sortHand(p);
+    state.msg="سحبت طوبة"+(playable(t)?" — تقدر تلعبها":" — مش بتنفع، اسحب تاني أو باص");
+    render();
+  }
+  function pass(){
+    state.passes++;
+    if(state.passes>=state.players.length){ blocked(); return; }
+    state.msg=state.players[state.turn].name+" باص";
+    nextTurn();
+  }
+
+  function roundEnd(winner){
+    state.phase="roundEnd";
+    var pts=0;
+    state.players.forEach(function(p){ if(p!==winner) p.hand.forEach(function(t){pts+=t[0]+t[1];}); });
+    winner.score+=pts;
+    var win=state.players.filter(function(p){return p.score>=100;})[0];
+    $("over").classList.remove("hidden");
+    if(win){
+      $("overTitle").textContent=win.name+" كسب الماتش!";
+      $("overBody").textContent="مجموع نقاطه "+win.score+".";
+      $("overBtn").textContent="لعبة جديدة";
+      $("overBtn").onclick=function(){ location.reload(); };
+      state.phase="matchEnd";
+      return;
+    }
+    $("overTitle").textContent=winner.name+" كسب الجولة";
+    $("overBody").textContent="خد "+pts+" نقطة. مجموع النقاط: "+state.players.map(function(p){return p.name+" "+p.score;}).join(" · ");
+    $("overBtn").textContent="الجولة الجاية";
+    $("overBtn").onclick=function(){ newRound(); };
+  }
+
+  function blocked(){
+    state.phase="roundEnd";
+    var best=null;
+    state.players.forEach(function(p){
+      var s=0;p.hand.forEach(function(t){s+=t[0]+t[1];});
+      if(!best||s<best.s)best={p:p,s:s};
+    });
+    $("over").classList.remove("hidden");
+    var total=0;
+    state.players.forEach(function(p){ if(p!==best.p) p.hand.forEach(function(t){total+=t[0]+t[1];}); });
+    best.p.score+=total;
+    $("overTitle").textContent="اللعب اتقفل — "+best.p.name+" كسب الجولة";
+    $("overBody").textContent="أقل نقط ("+best.s+") وخد "+total+" نقطة. مجموع النقاط: "+
+      state.players.map(function(p){return p.name+" "+p.score;}).join(" · ");
+    $("overBtn").textContent="الجولة الجاية";
+    $("overBtn").onclick=function(){ newRound(); };
+  }
+
+  function newRound(){
+    $("over").classList.add("hidden");
+    var set=shuffle(fullSet());
+    var per=state.players.length===2?7:5;
+    state.board=[];state.left=null;state.right=null;state.passes=0;state.msg="";
+    state.players.forEach(function(p){p.hand=set.splice(0,per);sortHand(p);});
+    state.boneyard=set;
+    // starter: highest double, else highest tile
+    var starter=0,bestKey=-1;
+    state.players.forEach(function(p,i){
+      p.hand.forEach(function(t){
+        var key=(t[0]===t[1]?100:0)+t[0]+t[1];
+        if(key>bestKey){bestKey=key;starter=i;}
+      });
+    });
+    state.turn=starter;
+    state.phase="play";
+    state.reveal=false;
+    state.msg="البداية مع "+state.players[starter].name;
+    showHandoff();
+    render();
+  }
+
+  // setup
+  var count=2;
+  function renderNames(){
+    var box=$("names");box.innerHTML="";
+    for(var i=0;i<count;i++){
+      var row=document.createElement("div");row.className="nameRow";
+      var dot=document.createElement("span");dot.className="dot";dot.style.background=COLORS[i];
+      var inp=document.createElement("input");inp.type="text";inp.value="لاعب "+(i+1);inp.maxLength=14;
+      inp.setAttribute("aria-label","اسم اللاعب "+(i+1));
+      row.appendChild(dot);row.appendChild(inp);box.appendChild(row);
+    }
+  }
+  $("counts").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-n]");if(!b)return;
+    count=+b.dataset.n;
+    Array.prototype.forEach.call($("counts").children,function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});
+    renderNames();
+  });
+  renderNames();
+
+  function start(names){
+    state.players=names.map(function(nm,i){return {name:(nm||"").trim()||("لاعب "+(i+1)),color:COLORS[i],hand:[],score:0};});
+    $("setup").classList.add("hidden");$("game").classList.remove("hidden");
+    newRound();
+  }
+  $("startBtn").addEventListener("click",function(){
+    start(Array.prototype.map.call($("names").querySelectorAll("input"),function(i){return i.value;}));
+  });
+  $("handoffBtn").addEventListener("click",function(){
+    state.reveal=true;
+    $("handoff").classList.add("hidden");
+    render();
+  });
+  $("drawBtn").addEventListener("click",draw);
+  $("passBtn").addEventListener("click",pass);
+  $("restart").addEventListener("click",function(){ location.reload(); });
+
+  window.Dominoes={
+    state:function(){return {phase:state.phase,turn:state.turn,left:state.left,right:state.right,
+      boneyard:state.boneyard.length,board:state.board,
+      players:state.players.map(function(p){return {name:p.name,hand:p.hand,score:p.score};})};},
+    start:start, play:tryPlay, draw:draw, pass:pass,
+    reveal:function(){ state.reveal=true; document.getElementById("handoff").classList.add("hidden"); render(); }
+  };
+})();
+</script>
+</body>
+</html>
