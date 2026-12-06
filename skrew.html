@@ -120,7 +120,7 @@
       <div class="pile" id="deckPile"><div class="crd back">?</div><div class="lbl" id="deckLbl">الكومة</div></div>
       <div class="pile" id="discPile"><div class="crd back">?</div><div class="lbl">المرمي</div></div>
     </div>
-    <div class="hint">دوس على الكومة عشان تسحب، أو على المرمى عشان تاخده</div>
+    <div class="hint" id="pileHint">دوس على الكومة عشان تسحب، أو على المرمى عشان تاخده</div>
     <div class="mine" id="mine"></div>
     <div class="msg" id="msg"></div>
     <div id="actions"></div>
@@ -591,6 +591,8 @@
         addBtn(acts,"مع "+pl.name,function(){ pickPlayer(pi); },true);
       });
     }
+    var ph=$("pileHint");
+    if(ph) ph.style.display=(S.phase==="turn"||S.phase==="holding")?"block":"none";
     $("msg").textContent=S.msg||"";
     $("log").textContent=S.log||"";
   }
