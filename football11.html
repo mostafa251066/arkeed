@@ -218,30 +218,38 @@ scene.add(goal(1),goal(-1));
 /* stands */
 function crowdTex(c1,c2){
   const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const x=cv.getContext('2d');
-  const grd=x.createLinearGradient(0,0,0,512);grd.addColorStop(0,'#2c3f68');grd.addColorStop(.5,'#3a5182');grd.addColorStop(1,'#24334f');
+  const grd=x.createLinearGradient(0,0,0,512);
+  grd.addColorStop(0,'#243a5e');grd.addColorStop(.45,'#2b4468');grd.addColorStop(1,'#17233a');
   x.fillStyle=grd;x.fillRect(0,0,1024,512);
-  const rows=18,perRow=76;
+  const rows=20,perRow=58;
   for(let r=0;r<rows;r++){
-    const y=10+r*(490/rows);
-    x.fillStyle='rgba(0,0,0,.22)';x.fillRect(0,y+22,1024,7);
+    const y=8+r*(496/rows);
+    x.fillStyle='rgba(0,0,0,.28)';x.fillRect(0,y+16,1024,5);
+    x.fillStyle='rgba(255,255,255,.05)';x.fillRect(0,y+21,1024,2);
     for(let i=0;i<perRow;i++){
-      const px2=(i+(r%2)*.5)*(1024/perRow)+Math.random()*5, rr=Math.random();
-      x.fillStyle=rr<.34?c1:rr<.66?c2:rr<.86?'#f2f6ff':'#2b3a5c';
-      x.beginPath();x.arc(px2,y+8+Math.random()*3,5.4,0,7);x.fill();
-      x.beginPath();x.arc(px2,y+22,4.2,0,7);x.fill();
+      if(Math.random()<.3)continue;
+      const px2=(i+(r%2)*.5)*(1024/perRow)+Math.random()*4;
+      const rr=Math.random();
+      const col=rr<.46?c1:rr<.84?c2:'#c9d6ee';
+      x.globalAlpha=.55+Math.random()*.3;
+      x.fillStyle=col;
+      x.beginPath();x.arc(px2,y+5,4.0,0,7);x.fill();
+      x.beginPath();x.arc(px2,y+14,3.2,0,7);x.fill();
+      x.globalAlpha=1;
     }}
-  for(let a=0;a<5;a++){x.fillStyle='rgba(10,18,36,.4)';x.fillRect(60+a*205,0,16,512)}
-  const hz=x.createLinearGradient(0,0,0,512);hz.addColorStop(0,'rgba(226,240,255,.3)');hz.addColorStop(.6,'rgba(226,240,255,.06)');hz.addColorStop(1,'rgba(0,0,0,.25)');
+  for(let a=0;a<6;a++){x.fillStyle='rgba(6,12,24,.55)';x.fillRect(40+a*170,0,22,512)}
+  const hz=x.createLinearGradient(0,0,0,512);
+  hz.addColorStop(0,'rgba(205,230,255,.26)');hz.addColorStop(.5,'rgba(0,0,0,.03)');hz.addColorStop(1,'rgba(0,0,0,.3)');
   x.fillStyle=hz;x.fillRect(0,0,1024,512);
-  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,1);t.anisotropy=8;t.colorSpace=THREE.SRGBColorSpace;return t}
+  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,1);t.anisotropy=8;t.colorSpace=THREE.SRGBColorSpace;return t}
 function stand(len,c1,c2){
   const gr=new THREE.Group();
-  bake(new THREE.BoxGeometry(len,2.4,20),0x9fb0c9,0,1.2,-9);
-  bake(new THREE.BoxGeometry(len,15,1.2),0x7f92b0,0,7.5,-16.5);
-  bake(new THREE.BoxGeometry(len+2,.9,21),0xb8c6da,0,20.4,-8.6);
+  bake(new THREE.BoxGeometry(len,2.4,20),0x5d6d84,0,1.2,-9);
+  bake(new THREE.BoxGeometry(len,15,1.2),0x54637c,0,7.5,-16.5);
+  bake(new THREE.BoxGeometry(len+2,.9,21),0x8b9cb4,0,20.4,-8.6);
   bake(new THREE.BoxGeometry(len,1.2,1.2),0xdfe8f5,0,19.9,.3);
-  bake(new THREE.PlaneGeometry(len,1.7),0x2f4f86,0,.85,.6);
-  bake(new THREE.PlaneGeometry(len,.42),0x4cc9f0,0,1.9,.62);
+  bake(new THREE.PlaneGeometry(len,1.7),0x1d3557,0,.85,.6);
+  bake(new THREE.PlaneGeometry(len,.42),0x3aa8c9,0,1.9,.62);
   gr.add(mergeBucket());
   const seats=new THREE.Mesh(new THREE.PlaneGeometry(len,16),new THREE.MeshBasicMaterial({map:crowdTex(c1,c2)}));
   seats.position.set(0,10.2,-7.2);seats.rotation.x=-.64;gr.add(seats);
@@ -306,22 +314,26 @@ function drawBadge(cv,club){
 }
 let myClub=0, opClub=1, pickSlot=0;
 function clubKit(club,isGK){
-  return isGK?{shirt:club.gk,shorts:0x24304d,socks:club.gk}
-             :{shirt:club.shirt,shorts:club.shorts,socks:club.socks};
+  if(isGK)return {shirt:club.gk,shorts:0x24304d,socks:club.gk};
+  const sh=club.shirt, sr=(sh>>16&255)/255, sg=(sh>>8&255)/255, sb=(sh&255)/255;
+  let shorts=club.shorts;
+  const pale=sr*.299+sg*.587+sb*.114>0.72;
+  if(pale&&shorts===sh)shorts=0x9fb0c9;
+  return {shirt:sh,shorts,socks:club.socks};
 }
 const SKIN=[0xe3b08a,0xd79b6a,0xc98d5e,0xa9714a,0xf0c9a4,0x8d5a3b];
-const HAIR=[0x2b1d12,0x1a1a20,0x3b2a1a,0x6b4a2a,0x101014,0x4a3220];
+const HAIR=[0x1d130c,0x121218,0x2a1c10,0x4a3220,0x0c0c10,0x33220f];
 
 const PART_DEFS=[
-  {n:'torso',c:22,geo:()=>new THREE.CapsuleGeometry(.205,.34,4,10)},
-  {n:'chest',c:22,geo:()=>new THREE.SphereGeometry(.19,10,8)},
+  {n:'torso',c:22,geo:()=>new THREE.CapsuleGeometry(.225,.33,4,10)},
+  {n:'chest',c:22,geo:()=>new THREE.SphereGeometry(.215,10,8)},
   {n:'hips', c:22,geo:()=>new THREE.CapsuleGeometry(.17,.10,4,10)},
-  {n:'head', c:22,geo:()=>new THREE.SphereGeometry(.15,12,10)},
-  {n:'hair', c:22,geo:()=>new THREE.SphereGeometry(.158,12,8,0,Math.PI*2,0,Math.PI*.62)},
-  {n:'thigh',c:44,geo:()=>new THREE.CapsuleGeometry(.075,.24,3,8)},
-  {n:'shin', c:44,geo:()=>new THREE.CapsuleGeometry(.062,.24,3,8)},
-  {n:'boot', c:44,geo:()=>new RoundedBoxGeometry(.1,.07,.22,1,.03)},
-  {n:'upper',c:44,geo:()=>new THREE.CapsuleGeometry(.058,.18,3,8)},
+  {n:'head', c:22,geo:()=>new THREE.SphereGeometry(.138,12,10)},
+  {n:'hair', c:22,geo:()=>new THREE.SphereGeometry(.145,12,8,0,Math.PI*2,0,Math.PI*.46)},
+  {n:'thigh',c:44,geo:()=>new THREE.CapsuleGeometry(.086,.23,3,8)},
+  {n:'shin', c:44,geo:()=>new THREE.CapsuleGeometry(.072,.24,3,8)},
+  {n:'boot', c:44,geo:()=>new RoundedBoxGeometry(.11,.08,.25,1,.03)},
+  {n:'upper',c:44,geo:()=>new THREE.CapsuleGeometry(.066,.17,3,8)},
   {n:'fore', c:44,geo:()=>new THREE.CapsuleGeometry(.05,.16,3,8)},
   {n:'hand', c:44,geo:()=>new THREE.SphereGeometry(.055,8,6)}
 ];
@@ -360,7 +372,7 @@ function buildRig(p){
     const boot=new THREE.Object3D();boot.position.set(0,-.31,.045);knee.add(boot);
     N.legs.push(leg);N.knees.push(knee);
     N['thigh'+N.legs.length]=thigh;N['shin'+N.legs.length]=shin;N['boot'+N.legs.length]=boot;
-    const arm=new THREE.Object3D();arm.position.set(sd*.235,1.46,0);body.add(arm);
+    const arm=new THREE.Object3D();arm.position.set(sd*.262,1.46,0);body.add(arm);
     const upper=new THREE.Object3D();upper.position.y=-.11;arm.add(upper);
     const elbow=new THREE.Object3D();elbow.position.y=-.22;arm.add(elbow);
     const fore=new THREE.Object3D();fore.position.y=-.09;elbow.add(fore);
@@ -378,7 +390,7 @@ function buildRig(p){
     addSlot('thigh',N['thigh'+i],p.skin);
     addSlot('shin',N['shin'+i],kit.socks);
     addSlot('boot',N['boot'+i],0x14181f);
-    addSlot('upper',N['upper'+i],kit.shirt);
+    addSlot('upper',N['upper'+i],kit.sleeve||kit.shirt);
     addSlot('fore',N['fore'+i],p.skin);
     addSlot('hand',N['hand'+i],p.skin);
   }
@@ -429,7 +441,7 @@ for(let t=0;t<2;t++)for(let i=0;i<11;i++){
 for(const p of players)buildRig(p);
 function kitColorList(p){
   const k=p.kit,s=p.skin,h=p.hair,arr=[k.shirt,k.shirt,k.shorts,s,h];
-  for(let i=0;i<2;i++)arr.push(s,k.socks,0x14181f,k.shirt,s,s);
+  for(let i=0;i<2;i++)arr.push(s,k.socks,0x14181f,k.sleeve||k.shirt,s,s);
   return arr;
 }
 function applyKits(){
@@ -721,19 +733,21 @@ function animateAll(dt){
     p.anim+=dt*(2.0+sp*1.55);
     const amp=clamp(sp/7.2,0,1);
     const ph=p.anim, s1=Math.sin(ph), s2=Math.sin(ph+Math.PI);
-    N.legs[0].rotation.x=s1*.92*amp;
-    N.legs[1].rotation.x=s2*.92*amp;
-    N.knees[0].rotation.x=-(.12+Math.max(0,-s1)*1.25)*amp;
-    N.knees[1].rotation.x=-(.12+Math.max(0,-s2)*1.25)*amp;
-    N.arms[0].rotation.x=-s1*.7*amp;
-    N.arms[1].rotation.x=-s2*.7*amp;
+    N.legs[0].rotation.x=s1*1.14*amp;
+    N.legs[1].rotation.x=s2*1.14*amp;
+    N.knees[0].rotation.x=-(.12+Math.max(0,-s1)*1.45)*amp;
+    N.knees[1].rotation.x=-(.12+Math.max(0,-s2)*1.45)*amp;
+    N.arms[0].rotation.x=-s1*.9*amp;
+    N.arms[1].rotation.x=-s2*.9*amp;
+    N.torso.rotation.y=s2*.14*amp;
+    N.chest.rotation.y=-s2*.1*amp;
     N.arms[0].rotation.z=.12+amp*.1;
     N.arms[1].rotation.z=-.12-amp*.1;
     N.elbows[0].rotation.x=-.55-amp*.35;
     N.elbows[1].rotation.x=-.55-amp*.35;
     const dive=p.dive||0;
-    N.body.position.y=Math.abs(Math.sin(ph*2))*.028*amp;
-    N.body.rotation.x=.10*amp+dive*.5;
+    N.body.position.y=Math.abs(Math.sin(ph*2))*.045*amp;
+    N.body.rotation.x=.16*amp+dive*.5;
     N.body.rotation.z=p.lean+dive*.9;
     N.root.position.set(p.x,0,p.z);
     N.root.rotation.y=p.face;
@@ -768,8 +782,8 @@ function updateCamera(dt){
   const bx=ballSmooth.x,bz=ballSmooth.z;
   let px,py,pz,lx,ly,lz,fov=42;
   if(camMode===0){
-    px=clamp(bx*.95,-40,40);py=10;pz=HW+11;
-    lx=clamp(bx,-44,44);ly=1.5;lz=clamp(bz*.68,-15,15);fov=34;
+    px=clamp(bx*.95,-40,40);py=9.4;pz=HW+9.5;
+    lx=clamp(bx,-44,44);ly=1.45;lz=clamp(bz*.68,-15,15);fov=31;
   }else if(camMode===1){
     px=clamp(bx*.7,-24,24);py=30;pz=HW+26;
     lx=clamp(bx*.85,-30,30);ly=0;lz=0;fov=44;
