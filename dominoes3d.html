@@ -55,17 +55,17 @@ const L=1.6,Wd=.8,Th=.26;
 const bodyGeo=new RoundedBoxGeometry(L,Th,Wd,3,.09);
 const topGeo=new THREE.PlaneGeometry(L-.2,Wd-.2).rotateX(-Math.PI/2);
 const shGeo=new THREE.PlaneGeometry(L+.5,Wd+.5).rotateX(-Math.PI/2);
-const bodyMat=new THREE.MeshLambertMaterial({color:0xfffaf0});
-const backMat=new THREE.MeshLambertMaterial({color:0xff7aa2});
+const bodyMat=new THREE.MeshLambertMaterial({color:0xffffff});
+const backMat=new THREE.MeshLambertMaterial({color:0x2b2b2b});
 const shTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,4,32,32,32);r.addColorStop(0,'rgba(90,50,20,.40)');r.addColorStop(1,'rgba(90,50,20,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 const shMat=new THREE.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false});
-const PIPC=['#3b2a52','#ff5d8f','#2ea3f2','#3fc060','#ff9f1c','#9b6bff','#18b8a6'];
-const PP={1:[[.5,.5]],2:[[.25,.25],[.75,.75]],3:[[.25,.25],[.5,.5],[.75,.75]],4:[[.25,.25],[.75,.25],[.25,.75],[.75,.75]],5:[[.25,.25],[.75,.25],[.5,.5],[.25,.75],[.75,.75]],6:[[.25,.22],[.75,.22],[.25,.5],[.75,.5],[.25,.78],[.75,.78]]};
+const PIPC=['#111','#111','#111','#111','#111','#111','#111'];
+const PP={1:[[.5,.5]],2:[[.25,.25],[.75,.75]],3:[[.25,.25],[.5,.5],[.75,.75]],4:[[.25,.25],[.75,.25],[.25,.75],[.75,.75]],5:[[.25,.25],[.75,.25],[.5,.5],[.25,.75],[.75,.75]],6:[[.2,.28],[.5,.28],[.8,.28],[.2,.72],[.5,.72],[.8,.72]]};
 const texCache={};
 function faceTex(a,b){const k=a+'-'+b;if(texCache[k])return texCache[k];
   const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d');
-  g.fillStyle='#fffaf0';g.fillRect(0,0,256,128);g.strokeStyle='#e3d3b8';g.lineWidth=4;g.beginPath();g.moveTo(128,14);g.lineTo(128,114);g.stroke();
-  [[a,0],[b,128]].forEach(([n,ox])=>{(PP[n]||[]).forEach(p=>{g.fillStyle=PIPC[n];g.beginPath();g.arc(ox+12+p[0]*104,12+p[1]*104,11,0,7);g.fill();g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.arc(ox+9+p[0]*104,8+p[1]*104,3.5,0,7);g.fill()})});
+  g.fillStyle='#ffffff';g.fillRect(0,0,256,128);g.strokeStyle='#222';g.lineWidth=4;g.beginPath();g.moveTo(128,14);g.lineTo(128,114);g.stroke();
+  [[a,0],[b,128]].forEach(([n,ox])=>{(PP[n]||[]).forEach(p=>{g.fillStyle=PIPC[n];g.beginPath();g.arc(ox+12+p[0]*104,12+p[1]*104,11,0,7);g.fill();})});
   const t=new THREE.CanvasTexture(c);t.anisotropy=4;t.colorSpace=THREE.SRGBColorSpace;return texCache[k]=t}
 function makeTile(a,b,back){const g=new THREE.Group();
   const body=new THREE.Mesh(bodyGeo,back?backMat:bodyMat);g.add(body);
@@ -125,8 +125,8 @@ function layoutHand(){const intro=introNext;introNext=false;
 }
 const glowGeo=new THREE.PlaneGeometry(L+.5,Wd+.5).rotateX(-Math.PI/2);
 const glowMat=new THREE.MeshBasicMaterial({color:0xffb21f,transparent:true,opacity:.55,depthWrite:false});
-const glowBody=new THREE.MeshLambertMaterial({color:0xffe27a});
-const dimMat=new THREE.MeshLambertMaterial({color:0xe9dcc6});
+const glowBody=bodyMat;
+const dimMat=new THREE.MeshLambertMaterial({color:0xc9c9c9});
 function layoutAI(){aiObjs.forEach(o=>groupTiles.remove(o));aiObjs=[];
   const n=S.hand[1].length;S.hand[1].forEach((t,i)=>{const g=makeTile(0,0,true);g.rotation.y=Math.PI/2;g.scale.setScalar(.62);
     const x=(i-(n-1)/2)*.62,z=-6.4;g.position.set(x,Th/2*.62,z);groupTiles.add(g);aiObjs.push(g)})}
@@ -243,5 +243,5 @@ addEventListener('resize',resize);resize();
 // make hand tile objects pickable via body
 const _make=makeTile;
 start();wake();
-window.__S=S;window.__dbg={cam,renderer};
+window.__S=S;window.__dbg={cam,renderer,layoutHand,wake};
 </script></body></html>
