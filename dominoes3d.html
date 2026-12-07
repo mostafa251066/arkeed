@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#fff0dc"><title>دومينو 3D — أركيد</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#fff0dc;font-family:"Baloo Bhaijaan 2","Noto Sans Arabic",system-ui,Tahoma,sans-serif;color:#3b2a52;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top)) 14px 0;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.hud>*{pointer-events:auto}
+.brand{font-weight:800;font-size:22px;color:#ff5d8f}
+.back{color:#7a6890;text-decoration:none;font-size:15px;border-bottom:2px solid #e5d3f0}
+.info{position:fixed;left:0;right:0;top:calc(46px + env(safe-area-inset-top));display:flex;justify-content:center;gap:8px;pointer-events:none}
+.chip{background:#fff;border:2px solid #f1dfc6;box-shadow:0 3px 0 #f1dfc6;border-radius:16px;padding:1px 12px;font-size:14px;color:#7a6890}
+.chip b{color:#3b2a52;font-size:17px;margin-inline-start:4px}
+.msg{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));text-align:center;font-weight:800;font-size:19px;pointer-events:none;text-shadow:0 2px 0 #fff}
+.bar{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px}
+.btn{border:0;font:inherit;font-weight:800;font-size:18px;color:#fff;background:#ff5d8f;border-radius:18px;padding:8px 22px;box-shadow:0 4px 0 #d93d70;cursor:pointer}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #d93d70}
+.btn[disabled]{opacity:.35}
+.btn.alt{background:#2ea3f2;box-shadow:0 4px 0 #1b7fc4}
+.over{position:fixed;inset:0;background:rgba(255,247,234,.88);display:none;place-items:center;z-index:9}
+.over.on{display:grid}
+.over div{background:#fff;border-radius:28px;padding:22px 26px;text-align:center;box-shadow:0 8px 0 #f1dfc6;border:2px solid #f1dfc6;min-width:240px}
+.over h2{margin:0 0 4px;font-size:30px}.over p{margin:0 0 10px;color:#7a6890;font-size:18px}
+</style></head><body>
+<div class="hud"><span class="brand">أركيد</span><a class="back" href="index.html">رجوع للألعاب</a></div>
+<div class="info"><span class="chip">الكمبيوتر<b id="nAI">7</b></span><span class="chip">المخزن<b id="nBY">14</b></span></div>
+<div class="msg" id="msg"></div>
+<div class="bar"><button class="btn alt" id="draw">اسحب طوبة</button><button class="btn" id="again">لعبة جديدة</button></div>
+<div class="over" id="ov"><div><h2 id="ot"></h2><p id="op"></p><button class="btn" id="ob">العب تاني</button></div></div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const $=id=>document.getElementById(id);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xfff0dc);
+const cam=new THREE.PerspectiveCamera(38,1,1,100);
+scene.add(new THREE.HemisphereLight(0xffffff,0xffd9b0,1.55));
+const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(-4,12,6);scene.add(sun);
+
+// table
+const table=new THREE.Mesh(new THREE.CylinderGeometry(40,40.4,.5,48),new THREE.MeshLambertMaterial({color:0xffc98f}));table.position.y=-.3;scene.add(table);
+const felt=new THREE.Mesh(new THREE.CircleGeometry(39,48),new THREE.MeshLambertMaterial({color:0xffe2b8}));felt.rotation.x=-Math.PI/2;felt.position.y=-.04;scene.add(felt);
+
+// shared geometry and materials
+const L=1.6,Wd=.8,Th=.26;
+const bodyGeo=new RoundedBoxGeometry(L,Th,Wd,3,.09);
+const topGeo=new THREE.PlaneGeometry(L-.2,Wd-.2).rotateX(-Math.PI/2);
+const shGeo=new THREE.PlaneGeometry(L+.5,Wd+.5).rotateX(-Math.PI/2);
+const bodyMat=new THREE.MeshLambertMaterial({color:0xfffaf0});
+const backMat=new THREE.MeshLambertMaterial({color:0xff7aa2});
+const shTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,4,32,32,32);r.addColorStop(0,'rgba(90,50,20,.40)');r.addColorStop(1,'rgba(90,50,20,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+const shMat=new THREE.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false});
+const PIPC=['#3b2a52','#ff5d8f','#2ea3f2','#3fc060','#ff9f1c','#9b6bff','#18b8a6'];
+const PP={1:[[.5,.5]],2:[[.25,.25],[.75,.75]],3:[[.25,.25],[.5,.5],[.75,.75]],4:[[.25,.25],[.75,.25],[.25,.75],[.75,.75]],5:[[.25,.25],[.75,.25],[.5,.5],[.25,.75],[.75,.75]],6:[[.25,.22],[.75,.22],[.25,.5],[.75,.5],[.25,.78],[.75,.78]]};
+const texCache={};
+function faceTex(a,b){const k=a+'-'+b;if(texCache[k])return texCache[k];
+  const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d');
+  g.fillStyle='#fffaf0';g.fillRect(0,0,256,128);g.strokeStyle='#e3d3b8';g.lineWidth=4;g.beginPath();g.moveTo(128,14);g.lineTo(128,114);g.stroke();
+  [[a,0],[b,128]].forEach(([n,ox])=>{(PP[n]||[]).forEach(p=>{g.fillStyle=PIPC[n];g.beginPath();g.arc(ox+12+p[0]*104,12+p[1]*104,11,0,7);g.fill();g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.arc(ox+9+p[0]*104,8+p[1]*104,3.5,0,7);g.fill()})});
+  const t=new THREE.CanvasTexture(c);t.anisotropy=4;t.colorSpace=THREE.SRGBColorSpace;return texCache[k]=t}
+function makeTile(a,b,back){const g=new THREE.Group();
+  const body=new THREE.Mesh(bodyGeo,back?backMat:bodyMat);g.add(body);
+  if(!back){const top=new THREE.Mesh(topGeo,new THREE.MeshBasicMaterial({map:faceTex(a,b)}));top.position.y=Th/2+.002;g.add(top)}
+  const sh=new THREE.Mesh(shGeo,shMat);sh.position.y=-Th/2+.02;g.add(sh);
+  g.userData={a,b,body};body.userData.root=g;return g}
+function faceTile(g,a,b){const top=g.children[1];top.material.map=faceTex(a,b);top.material.needsUpdate=true}
+
+// ---------- logic ----------
+const S={hand:[[],[]],yard:[],chain:[],arm:[null,null],turn:0,over:false,sel:-1,busy:false,passes:0};
+function newSet(){const t=[];for(let a=0;a<=6;a++)for(let b=a;b<=6;b++)t.push([a,b]);for(let i=t.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[t[i],t[j]]=[t[j],t[i]]}return t}
+const groupTiles=new THREE.Group();scene.add(groupTiles);
+let handObjs=[],aiObjs=[],chainObjs=[],ghosts=[];
+
+function slot(arm,dirIdx){ // next tile slot for arm (0=right,1=left)
+  const A=S.arm[arm];const d=A.dir.clone();let end=A.end.clone();
+  const turnTo=(arm===0)?{'1,0':[0,1],'0,1':[-1,0]}:{'-1,0':[0,-1],'0,-1':[1,0]};
+  const far=end.clone().addScaledVector(d,L);let needTurn=false;
+  if(d.x>0&&far.x>3.4)needTurn=true;if(d.x<0&&far.x<-3.4)needTurn=true;
+  if(d.y>0&&far.y>4.2)needTurn=true;if(d.y<0&&far.y<-4.2)needTurn=true;
+  const nt=turnTo[d.x+','+d.y];
+  if(needTurn&&nt){const nd=new THREE.Vector2(nt[0],nt[1]);
+    const c=end.clone().addScaledVector(d,Wd/2).addScaledVector(nd,L/2);
+    const ne=end.clone().addScaledVector(d,Wd/2).addScaledVector(nd,L);return{c,dir:nd,end:ne}}
+  const c=end.clone().addScaledVector(d,L/2);return{c,dir:d,end:end.clone().addScaledVector(d,L)}}
+function place3(g,c,dir){g.position.set(c.x,Th/2,c.y);g.rotation.y=Math.atan2(-dir.y,dir.x)}
+function canPlay(t){if(!S.chain.length)return[0,1];const r=[];for(let k=0;k<2;k++)if(t[0]===S.arm[k].val||t[1]===S.arm[k].val)r.push(k);return r}
+function anyPlay(p){return S.hand[p].some(t=>canPlay(t).length)}
+function pips(p){return S.hand[p].reduce((s,t)=>s+t[0]+t[1],0)}
+
+function sayMsg(t){$('msg').textContent=t}
+function updHud(){$('nAI').textContent=S.hand[1].length;$('nBY').textContent=S.yard.length;
+  $('draw').disabled=!(S.turn===0&&!S.over&&!S.busy&&!anyPlay(0)&&S.yard.length>0)}
+
+function layoutHand(){
+  handObjs.forEach(o=>groupTiles.remove(o));handObjs=[];
+  const n=S.hand[0].length,perRow=7,SC=1.0;
+  S.hand[0].forEach((t,i)=>{const row=Math.floor(i/perRow),col=i%perRow,cnt=Math.min(perRow,n-row*perRow);
+    const g=makeTile(t[0],t[1]);g.rotation.y=Math.PI/2;g.scale.setScalar(SC);
+    const x=(col-(cnt-1)/2)*1.0,z=6.2+row*1.8;
+    const play=S.turn===0&&!S.over&&canPlay(t).length>0;
+    g.position.set(x,Th/2*SC+(S.sel===i?.7:play?.45:0),z);
+    if(play)g.children[0].material=glowBody;
+    if(!play&&S.turn===0&&!S.over){g.children[0].material=dimMat}
+    g.userData.idx=i;groupTiles.add(g);handObjs.push(g)});
+}
+const glowGeo=new THREE.PlaneGeometry(L+.5,Wd+.5).rotateX(-Math.PI/2);
+const glowMat=new THREE.MeshBasicMaterial({color:0xffb21f,transparent:true,opacity:.55,depthWrite:false});
+const glowBody=new THREE.MeshLambertMaterial({color:0xffe27a});
+const dimMat=new THREE.MeshLambertMaterial({color:0xe9dcc6});
+function layoutAI(){aiObjs.forEach(o=>groupTiles.remove(o));aiObjs=[];
+  const n=S.hand[1].length;S.hand[1].forEach((t,i)=>{const g=makeTile(0,0,true);g.rotation.y=Math.PI/2;g.scale.setScalar(.62);
+    const x=(i-(n-1)/2)*.62,z=-6.4;g.position.set(x,Th/2*.62,z);groupTiles.add(g);aiObjs.push(g)})}
+function clearGhosts(){ghosts.forEach(o=>groupTiles.remove(o));ghosts=[]}
+const ghostMat=new THREE.MeshBasicMaterial({color:0xffb21f,transparent:true,opacity:.55,depthWrite:false});
+const ghostGeo=new THREE.PlaneGeometry(L,Wd).rotateX(-Math.PI/2);
+function showGhosts(t){clearGhosts();canPlay(t).forEach(k=>{const m=S.chain.length?slot(k):{c:new THREE.Vector2(0,0),dir:new THREE.Vector2(1,0)};
+  const g=new THREE.Mesh(ghostGeo,ghostMat);g.position.set(m.c.x,.16,m.c.y);g.rotation.y=Math.atan2(-m.dir.y,m.dir.x);g.userData.arm=k;groupTiles.add(g);ghosts.push(g)})}
+
+// animate
+const anims=[];
+function tweenTo(g,pos,rotY,ms,done){const p0=g.position.clone(),r0=g.rotation.y;let dr=rotY-r0;while(dr>Math.PI)dr-=2*Math.PI;while(dr<-Math.PI)dr+=2*Math.PI;
+  anims.push({g,p0,pos,r0,dr,t0:performance.now(),ms,done});wake()}
+function stepAnims(now){for(let i=anims.length-1;i>=0;i--){const a=anims[i];let u=Math.min(1,(now-a.t0)/a.ms);const e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+  a.g.position.lerpVectors(a.p0,a.pos,e);a.g.position.y+=Math.sin(Math.PI*e)*1.2;a.g.rotation.y=a.r0+a.dr*e;
+  if(u>=1){anims.splice(i,1);a.g.position.copy(a.pos);a.done&&a.done()}}}
+let raf=0;function wake(){if(!raf)raf=requestAnimationFrame(loop)}
+function loop(now){raf=0;stepAnims(now);renderer.render(scene,cam);fps.f++;if(anims.length)wake()}
+const fps={f:0};window.__fps=fps;
+
+function putTile(p,idx,arm,cb){
+  const t=S.hand[p].splice(idx,1)[0];let a,b,c,dir,newEnd;
+  if(!S.chain.length){a=t[0];b=t[1];c=new THREE.Vector2(0,0);dir=new THREE.Vector2(1,0);
+    S.arm[0]={end:new THREE.Vector2(L/2,0),dir:new THREE.Vector2(1,0),val:b};S.arm[1]={end:new THREE.Vector2(-L/2,0),dir:new THREE.Vector2(-1,0),val:a};}
+  else{const v=S.arm[arm].val;a=(t[0]===v)?t[0]:t[1];b=(t[0]===v)?t[1]:t[0];const s=slot(arm);c=s.c;dir=s.dir;
+    S.arm[arm]={end:s.end,dir:s.dir,val:b}}
+  S.chain.push({a,b});
+  // source object
+  let src;if(p===0){src=handObjs[idx];handObjs.splice(idx,1)}else{src=aiObjs.pop();src.scale.setScalar(1);const ng=makeTile(a,b);ng.position.copy(src.position);ng.rotation.copy(src.rotation);groupTiles.remove(src);groupTiles.add(ng);src=ng}
+  if(p===0)faceTile(src,a,b);
+  src.children[0].material=bodyMat;chainObjs.push(src);
+  const target=new THREE.Vector3(c.x,Th/2,c.y);
+  // for first tile when a,b given along +x; for arms, texture has "a" (touching half) at local -x, dir = local +x
+  if(!S.chain.length||S.chain.length===1){}
+  tweenTo(src,target,Math.atan2(-dir.y,dir.x),380,()=>{layoutHand();layoutAI();cb&&cb()});
+  layoutHandAfterRemoval();
+}
+function layoutHandAfterRemoval(){layoutHand();layoutAI();wake()}
+
+// ---------- flow ----------
+function start(){
+  anims.length=0;chainObjs.forEach(o=>groupTiles.remove(o));chainObjs=[];clearGhosts();
+  const set=newSet();S.hand=[set.splice(0,7),set.splice(0,7)];S.yard=set;S.chain=[];S.arm=[null,null];S.turn=0;S.over=false;S.sel=-1;S.busy=false;S.passes=0;
+  $('ov').classList.remove('on');layoutHand();layoutAI();
+  // opener: highest double, else highest tile
+  let best=null,bp=-1;[0,1].forEach(p=>S.hand[p].forEach((t,i)=>{const sc=(t[0]===t[1]?100:0)+t[0]+t[1];if(sc>bp){bp=sc;best={p,i}}}));
+  S.turn=best.p;S.busy=true;updHud();sayMsg(best.p===0?'عندك أكبر طوبة، هتبدأ':'الكمبيوتر بيبدأ');
+  setTimeout(()=>{putTile(best.p,best.i,0,()=>{S.busy=false;nextTurn(best.p===0?1:0,true)})},700);wake()}
+function nextTurn(p,afterPlay){
+  if(S.over)return;
+  if(afterPlay&&S.hand[1-p===0?0:1]&&false){}
+  // check win of previous player
+  const prev=1-p;if(S.hand[prev].length===0){return finish(prev,'خلّص طوبه')}
+  S.turn=p;S.sel=-1;clearGhosts();updHud();layoutHandIfIdle();
+  if(p===0){
+    if(anyPlay(0)){sayMsg('دورك. اضغط على طوبة منوّرة');S.passes=0}
+    else if(S.yard.length){sayMsg('مفيش عندك طوبة تنفع. اسحب من المخزن')}
+    else{sayMsg('مفيش حاجة تنفع. دورك عدّى');setTimeout(()=>doPass(0),900)}
+  }else{sayMsg('دور الكمبيوتر…');S.busy=true;updHud();setTimeout(aiPlay,900)}
+}
+function layoutHandIfIdle(){if(!anims.length){layoutHand()}else setTimeout(layoutHandIfIdle,150)}
+function doPass(p){S.passes++;if(S.passes>=2&&!S.yard.length)return blockEnd();nextTurn(1-p)}
+function blockEnd(){const a=pips(0),b=pips(1);finish(a<b?0:b<a?1:-1,'اللعبة اتقفلت: مجموع نقطك '+a+' ونقط الكمبيوتر '+b)}
+function aiPlay(){
+  if(S.over)return;
+  let opts=[];S.hand[1].forEach((t,i)=>canPlay(t).forEach(k=>opts.push({i,k,s:t[0]+t[1]+(t[0]===t[1]?3:0)})));
+  if(!opts.length){
+    if(S.yard.length){S.hand[1].push(S.yard.pop());layoutAI();updHud();sayMsg('الكمبيوتر سحب طوبة');return setTimeout(aiPlay,700)}
+    sayMsg('الكمبيوتر معدّى');S.busy=false;return setTimeout(()=>doPass(1),800)}
+  opts.sort((x,y)=>y.s-x.s);const o=opts[0];S.passes=0;
+  putTile(1,o.i,o.k,()=>{S.busy=false;nextTurn(0,true)});
+}
+function finish(w,why){S.over=true;S.busy=false;clearGhosts();updHud();
+  $('ot').textContent=w===0?'كسبت! 🎉'.replace(' 🎉',''):w===1?'الكمبيوتر كسب':'تعادل';$('op').textContent=why;
+  setTimeout(()=>$('ov').classList.add('on'),600)}
+
+// ---------- input ----------
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let dn=null;
+renderer.domElement.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY]});
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!dn||Math.abs(e.clientX-dn[0])>14||Math.abs(e.clientY-dn[1])>14){dn=null;return}dn=null;
+  if(S.over||S.busy||S.turn!==0)return;
+  mv.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mv,cam);
+  const gh=ray.intersectObjects(ghosts,false)[0];
+  if(gh&&S.sel>=0){const idx=S.sel;S.sel=-1;clearGhosts();S.busy=true;updHud();putTile(0,idx,gh.object.userData.arm,()=>{S.busy=false;nextTurn(1,true)});return}
+  const hits=ray.intersectObjects(handObjs.map(o=>o.userData.body||o.children[0]),false);
+  if(hits.length){const g=hits[0].object.parent;const idx=g.userData.idx;const t=S.hand[0][idx];
+    const ks=canPlay(t);
+    if(!ks.length){sayMsg('الطوبة دي مش بتنفع');return}
+    if(S.chain.length===0||ks.length===1){S.busy=true;clearGhosts();updHud();putTile(0,idx,ks[0],()=>{S.busy=false;nextTurn(1,true)});return}
+    S.sel=idx;layoutHand();showGhosts(t);sayMsg('اختار الناحية المنوّرة');wake();return}
+  // tap elsewhere: keep selection
+});
+$('draw').onclick=()=>{if(S.turn!==0||S.busy||S.over||anyPlay(0)||!S.yard.length)return;S.hand[0].push(S.yard.pop());layoutHand();updHud();sayMsg(anyPlay(0)?'دورك. اضغط على طوبة منوّرة':(S.yard.length?'لسه مفيش. اسحب تاني':'مفيش حاجة تنفع'));wake();if(!anyPlay(0)&&!S.yard.length)setTimeout(()=>doPass(0),900)};
+$('again').onclick=start;$('ob').onclick=start;
+
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);cam.aspect=w/h;
+  const a=w/h;const d=a<.62?23*(0.62/a)**.55:23;cam.position.set(0,d*.93,d*.40+2.5);cam.lookAt(0,0,2.0);cam.updateProjectionMatrix();wake()}
+addEventListener('resize',resize);resize();
+// make hand tile objects pickable via body
+const _make=makeTile;
+start();wake();
+window.__S=S;window.__dbg={cam,renderer};
+</script></body></html>
