@@ -170,6 +170,7 @@ canvas#cv{display:block;width:100%;height:100%;touch-action:none}
         <span class="key"><b>نطة</b> تنقلك</span>
       </div>
       <button class="go" id="bStart">يلا نبدأ</button>
+      <button class="go ghost" id="bLevel2">المرحلة ٢ — الليل</button>
     </div>
   </div>
 
@@ -200,6 +201,7 @@ canvas#cv{display:block;width:100%;height:100%;touch-action:none}
         <div class="stat"><b id="wFruit">٠</b><span>برتقان</span></div>
         <div class="stat"><b id="wCrates">٠</b><span>صندوق</span></div>
       </div>
+      <button class="go" id="bNextLevel">المرحلة التانية</button>
       <button class="go" id="bNext">العب تاني</button>
       <button class="go ghost" id="bHome2">رجوع للرئيسية</button>
     </div>
@@ -240,9 +242,10 @@ const camera = new THREE.PerspectiveCamera(56, 1, 0.1, 420);
 camera.position.set(0, 5, 10);
 
 /* ---------- sky ---------- */
+let skyMat;
 {
   const skyGeo = new THREE.SphereGeometry(320, 24, 16);
-  const skyMat = new THREE.ShaderMaterial({
+  skyMat = new THREE.ShaderMaterial({
     uniforms: { cTop: { value: new THREE.Color(0x2a86d4) }, cMid: { value: new THREE.Color(0x8fd4ea) }, cBot: { value: new THREE.Color(0xf2f7e4) } },
     vertexShader: 'varying float vH; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vH = normalize(wp.xyz).y; gl_Position = projectionMatrix * viewMatrix * wp; }',
     fragmentShader: 'uniform vec3 cTop; uniform vec3 cMid; uniform vec3 cBot; varying float vH; void main(){ float h = vH; vec3 c = h > 0.12 ? mix(cMid, cTop, clamp((h-0.12)/0.62,0.0,1.0)) : mix(cBot, cMid, clamp((h+0.22)/0.34,0.0,1.0)); gl_FragColor = vec4(c,1.0); }',
@@ -269,6 +272,31 @@ scene.add(sun.target);
 const fill = new THREE.DirectionalLight(0x9ec8ff, 0.32);
 fill.position.set(-14, 10, -12);
 scene.add(fill);
+const heroLamp = new THREE.PointLight(0xffd6a0, 0, 16, 2);
+scene.add(heroLamp);
+
+/* ---------- night sky ---------- */
+const nightStuff = new THREE.Group();
+nightStuff.visible = false;
+scene.add(nightStuff);
+{
+  const starGeo = new THREE.BufferGeometry();
+  const sp = [];
+  for (let i = 0; i < 520; i++) {
+    const a = Math.random() * Math.PI * 2, e = Math.random() * 0.9 + 0.1, r = 250;
+    sp.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r);
+  }
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  nightStuff.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.8, fog: false, transparent: true, opacity: 0.9 })));
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(12, 32), new THREE.MeshBasicMaterial({ color: 0xf6f2da, fog: false }));
+  moon.position.set(-46, 88, -186);
+  moon.lookAt(0, 12, 0);
+  nightStuff.add(moon);
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(21, 32), new THREE.MeshBasicMaterial({ color: 0x9fb0ff, transparent: true, opacity: 0.15, fog: false }));
+  halo.position.copy(moon.position).multiplyScalar(1.004);
+  halo.lookAt(0, 12, 0);
+  nightStuff.add(halo);
+}
 
 /* ---------- procedural textures ---------- */
 function makeTex(w, h, draw, rx, ry) {
@@ -551,9 +579,16 @@ scene.add(fox.root);
 /* =========================================================
    LEVEL — one linear course along -Z
    ========================================================= */
-const PLATFORMS = [];
+const L1 = { platforms: [], crates: [], enemies: [], fruits: [], root: null };
+const L2 = { platforms: [], crates: [], enemies: [], fruits: [], root: null };
+let CUR = L1;
+let PLATFORMS = L1.platforms, CRATES = L1.crates, ENEMIES = L1.enemies, FRUITS = L1.fruits;
+function root() { return CUR.root || world; }
 const world = new THREE.Group();
 scene.add(world);
+const world2 = new THREE.Group();
+world2.visible = false;
+scene.add(world2);
 
 let seed = 20261207;
 function rnd() { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }
@@ -563,7 +598,7 @@ function makePlatform(zNear, zFar, y, w, kind) {
   const zc = (zNear + zFar) / 2;
   const g = new THREE.Group();
   g.position.set(0, 0, zc);
-  world.add(g);
+  root().add(g);
   const topMat = kind === 'wood' ? M.wood : (kind === 'sand' ? M.sand : M.stone);
   const thick = 0.55;
   const slab = new THREE.Mesh(new THREE.BoxGeometry(w, thick, len), topMat);
@@ -587,8 +622,9 @@ function makePlatform(zNear, zFar, y, w, kind) {
     kerb.castShadow = true; kerb.receiveShadow = true;
     g.add(kerb);
   }
-  PLATFORMS.push({ zNear, zFar, y, w, minZ: zFar, maxZ: zNear, x: 0, g });
-  return g;
+  const p = { zNear, zFar, y, w, minZ: zFar, maxZ: zNear, x: 0, cx: 0, cz: zc, len, g, baseY: y, dx: 0, dy: 0, dz: 0 };
+  CUR.platforms.push(p);
+  return p;
 }
 
 const P = {};
@@ -728,7 +764,6 @@ for (let i = 0; i < 22; i++) {
 /* =========================================================
    CRATES
    ========================================================= */
-const CRATES = [];
 const crateGeo = new RoundedBoxGeometry(1.05, 1.05, 1.05, 2, 0.06);
 function addCrate(x, z, yTop, type) {
   const t = type || 'wood';
@@ -736,31 +771,30 @@ function addCrate(x, z, yTop, type) {
   const m = new THREE.Mesh(crateGeo, mat);
   m.position.set(x, yTop + 0.55, z);
   m.castShadow = true; m.receiveShadow = true;
-  world.add(m);
+  root().add(m);
   const c = { mesh: m, x, z, y: yTop, type: t, alive: true, size: 1.05, fuse: 0 };
   if (t === 'tnt') {
     const band = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.3, 1.08), new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.6 }));
-    band.position.copy(m.position); band.position.y += 0.18; world.add(band);
+    band.position.copy(m.position); band.position.y += 0.18; root().add(band);
     c.band = band;
   }
   if (t === 'bounce') {
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.44, 0.12, 14), M.cream);
-    top.position.copy(m.position); top.position.y += 0.56; world.add(top); c.top = top;
+    top.position.copy(m.position); top.position.y += 0.56; root().add(top); c.top = top;
   }
-  CRATES.push(c);
+  CUR.crates.push(c);
   return c;
 }
 
 /* fruit (برتقان) */
-const FRUITS = [];
 const fruitGeo = new THREE.SphereGeometry(0.24, 12, 10);
 function addFruit(x, y, z) {
   const m = new THREE.Mesh(fruitGeo, M.fruit);
   m.position.set(x, y, z);
   m.castShadow = true;
-  world.add(m);
+  root().add(m);
   const f = { mesh: m, x, y, z, alive: true, t: rnd() * 6.28 };
-  FRUITS.push(f);
+  CUR.fruits.push(f);
   return f;
 }
 
@@ -818,8 +852,7 @@ fruitRows.forEach(r => {
 /* =========================================================
    ENEMY — خنفسة (beetle) that patrols the path
    ========================================================= */
-const ENEMIES = [];
-function beetle(z, x, range, yTop) {
+function beetle(z, x, range, yTop, opts) {
   const g = new THREE.Group();
   const shellMat = new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: 0.5, metalness: 0.15 });
   const bellyMat = new THREE.MeshStandardMaterial({ color: 0x2c3318, roughness: 0.7 });
@@ -856,9 +889,9 @@ function beetle(z, x, range, yTop) {
     }
   }
   g.position.set(x, (yTop || 0) + 0.15, z);
-  world.add(g);
-  const e = { g, body, legs, z, x, range, alive: true, dir: 1, speed: 1.9, t: rnd() * 6.28, dead: 0 };
-  ENEMIES.push(e);
+  root().add(g);
+  const e = { g, body, legs, z, z0: z, x, range, yTop: yTop || 0, alive: true, dir: 1, speed: 1.9, t: rnd() * 6.28, dead: 0, charger: !!(opts && opts.charger), state: 'patrol', ct: 0, cdir: 1 };
+  CUR.enemies.push(e);
   return e;
 }
 beetle(-90, 0, 7.5, 0);
@@ -883,8 +916,9 @@ const boulder = new THREE.Group();
 /* =========================================================
    CHECKPOINT + GOAL
    ========================================================= */
-const CHECKPOINT_Z = -168;
-const checkpoint = new THREE.Group();
+let CHECKPOINT_Z = -168;
+let CHECKPOINT_Y = 0;
+let checkpoint = new THREE.Group();
 checkpoint.position.set(-3.0, 0, CHECKPOINT_Z);
 {
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.0, 8), M.trunk);
@@ -896,8 +930,8 @@ checkpoint.position.set(-3.0, 0, CHECKPOINT_Z);
 }
 world.add(checkpoint);
 
-const GOAL_Z = -248;
-const goal = new THREE.Group();
+let GOAL_Z = -248;
+let goal = new THREE.Group();
 goal.position.set(0, 0, GOAL_Z);
 {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.2, 10, 28), new THREE.MeshStandardMaterial({ color: 0xffcc4d, emissive: 0x7a4a00, emissiveIntensity: 0.8, roughness: 0.35, metalness: 0.5 }));
@@ -916,6 +950,145 @@ goal.position.set(0, 0, GOAL_Z);
   beam.position.y = 3.6; beam.castShadow = true; goal.add(beam);
 }
 world.add(goal);
+
+L1.goal = goal;
+L1.checkpoint = checkpoint;
+let water2Mat = null;
+buildLevel2();
+
+/* =========================================================
+   PALETTE (day / night)
+   ========================================================= */
+function applyPalette(kind) {
+  if (kind === 'night') {
+    skyMat.uniforms.cTop.value.set(0x060b1e);
+    skyMat.uniforms.cMid.value.set(0x121a3e);
+    skyMat.uniforms.cBot.value.set(0x2b2c58);
+    scene.fog.color.set(0x101830); scene.fog.near = 42; scene.fog.far = 150;
+    hemi.color.set(0x8ea3e0); hemi.groundColor.set(0x1a2138); hemi.intensity = 0.95;
+    sun.color.set(0xc4d2ff); sun.intensity = 1.05;
+    fill.color.set(0x7a86d8); fill.intensity = 0.32;
+    renderer.toneMappingExposure = 1.18;
+    if (window.__water) { window.__water.material.color.set(0x14305c); window.__water.material.opacity = 0.97; }
+    if (water2Mat) water2Mat.color.set(0x14305c);
+    nightStuff.visible = true;
+  } else {
+    skyMat.uniforms.cTop.value.set(0x2a86d4);
+    skyMat.uniforms.cMid.value.set(0x8fd4ea);
+    skyMat.uniforms.cBot.value.set(0xf2f7e4);
+    scene.fog.color.set(0xbfe6ee); scene.fog.near = 55; scene.fog.far = 165;
+    hemi.color.set(0xcdeeff); hemi.groundColor.set(0x3f5a35); hemi.intensity = 0.85;
+    sun.color.set(0xfff2d2); sun.intensity = 1.35;
+    fill.color.set(0x9ec8ff); fill.intensity = 0.32;
+    renderer.toneMappingExposure = 1.06;
+    if (window.__water) { window.__water.material.color.set(0x9fe4ff); window.__water.material.opacity = 0.94; }
+    nightStuff.visible = false;
+  }
+}
+
+/* =========================================================
+   LEVEL 2 — الليل: the route climbs, with moving platforms
+   ========================================================= */
+function makeFlag(x, y, z) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.0, 8), M.trunk);
+  post.position.y = 1.5; post.castShadow = true; g.add(post);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.95), new THREE.MeshStandardMaterial({ color: 0x8a8f98, roughness: 0.9, side: THREE.DoubleSide }));
+  flag.position.set(-0.78, 2.5, 0); flag.rotation.y = Math.PI / 2; g.add(flag);
+  g.userData.flag = flag;
+  return g;
+}
+function makePortal(x, y, z) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.2, 10, 28), new THREE.MeshStandardMaterial({ color: 0x8fd0ff, emissive: 0x1b4f7a, emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.5 }));
+  ring.position.y = 2.0; g.add(ring);
+  g.userData.ring = ring;
+  const inner = new THREE.Mesh(new THREE.CircleGeometry(1.42, 28), new THREE.MeshBasicMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.3, side: THREE.DoubleSide }));
+  inner.position.y = 2.0; g.add(inner);
+  g.userData.inner = inner;
+  for (const s of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 3.6, 8), M.stoneDark);
+    post.position.set(s * 1.85, 1.8, 0); post.castShadow = true; g.add(post);
+  }
+  return g;
+}
+
+function buildLevel2() {
+  CUR = L2; L2.root = world2;
+  const mk = (zNear, zFar, y, w, kind) => makePlatform(zNear, zFar, y, w, kind || 'stone');
+
+  mk(10, 0, 0, 9, 'stone');
+  const ferry1 = mk(-4, -10, 0.35, 5.6, 'wood');
+  ferry1.move = { axis: 'z', amp: 3.0, period: 4.6 };
+  mk(-13, -19, 1.6, 6, 'stone');
+  mk(-21, -26.5, 3.6, 5, 'stone');
+  mk(-28, -34, 5.6, 6, 'stone');
+  const slide1 = mk(-37, -41.5, 6.4, 4.6, 'wood');
+  slide1.move = { axis: 'x', amp: 3.0, period: 3.2, base: 0 };
+  mk(-44, -50, 7.2, 6.5, 'stone');
+  mk(-52, -64, 8.6, 9, 'stone');
+  const ferry2 = mk(-66, -72, 9.0, 5.6, 'wood');
+  ferry2.move = { axis: 'z', amp: 3.2, period: 4.8 };
+  mk(-75, -81, 10.4, 6.5, 'stone');
+  mk(-83, -88.5, 12.2, 5, 'stone');
+  mk(-90, -96, 14.2, 6.5, 'stone');
+  const slide2 = mk(-99, -103.5, 14.6, 4.6, 'wood');
+  slide2.move = { axis: 'x', amp: 3.1, period: 3.4, base: 0 };
+  mk(-105, -118, 15.8, 9, 'stone');
+
+  addCrate(0, -16, 1.6, 'bounce');
+  crateRow(-31, [-1.4, 0, 1.4], 5.6, 'wood');
+  crateRow(-47, [-1.2, 1.2], 7.2, 'wood');
+  crateRow(-56, [-2.4, 0, 2.4], 8.6, 'wood');
+  addCrate(2.2, -60, 8.6, 'iron');
+  crateRow(-78, [-1.2, 1.2], 10.4, 'wood');
+  crateRow(-93, [-1.4, 0, 1.4], 14.2, 'wood');
+  crateRow(-110, [-1.8, 0, 1.8], 15.8, 'wood');
+
+  const rows = [
+    [8, 1, 0], [-2, -10, 0.9], [-13, -19, 1.9], [-21, -26, 3.9],
+    [-28, -34, 5.9], [-36, -42, 6.7], [-44, -51, 7.5], [-53, -63, 8.9],
+    [-66, -73, 9.3], [-75, -82, 10.7], [-83, -89, 12.5], [-90, -96, 14.5],
+    [-99, -104, 14.9], [-105, -115, 16.1]
+  ];
+  rows.forEach(r => {
+    const [za, zb, y] = r;
+    const n = Math.max(2, Math.round(Math.abs(za - zb) / 2.0));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      addFruit(0, y + 0.9 + Math.sin(t * Math.PI) * 0.45, za + (zb - za) * t);
+    }
+  });
+
+  beetle(-58, 0, 5.0, 8.6, { charger: true });
+  beetle(-78, 0, 2.4, 10.4);
+  beetle(-110, 0, 3.2, 15.8);
+
+  // water + night props
+  water2Mat = new THREE.MeshStandardMaterial({ map: window.__water ? window.__water.material.map : null, color: 0x14305c, roughness: 0.2, metalness: 0.4, transparent: true, opacity: 0.97 });
+  const w2 = new THREE.Mesh(new THREE.PlaneGeometry(520, 520, 1, 1), water2Mat);
+  w2.rotation.x = -Math.PI / 2;
+  w2.position.set(0, -5.6, -60);
+  world2.add(w2);
+  for (let i = 0; i < 26; i++) {
+    const sx = (rnd() < 0.5 ? -1 : 1) * (7 + rnd() * 22);
+    const sz = 8 - rnd() * 132;
+    const sy = -2 - rnd() * 3;
+    const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2 + rnd() * 2.4, 0), new THREE.MeshStandardMaterial({ color: 0x4a4a63, roughness: 0.95, flatShading: true }));
+    rk.position.set(sx, sy, sz);
+    rk.rotation.set(rnd(), rnd(), rnd());
+    rk.castShadow = true;
+    world2.add(rk);
+  }
+
+  L2.goal = makePortal(0, 15.8, -113);
+  world2.add(L2.goal);
+  L2.checkpoint = makeFlag(-3.0, 7.2, -47);
+  world2.add(L2.checkpoint);
+  CUR = L1;
+}
 
 /* =========================================================
    PARTICLES
@@ -962,7 +1135,7 @@ function updateParticles(dt) {
 /* =========================================================
    GAME STATE
    ========================================================= */
-const START_Z = 7;
+let START_Z = 7;
 const GRAV = 26;
 const SPEED = 8.7;
 const JUMP_V = 11.9;
@@ -970,6 +1143,7 @@ const HERO_R = 0.36;
 
 const G = {
   mode: 'title',
+  level: 1,
   hearts: 3,
   maxHearts: 3,
   fruit: 0,
@@ -1178,8 +1352,43 @@ const scOver = document.getElementById('scOver');
 const scWin = document.getElementById('scWin');
 function show(el) { [scTitle, scPause, scOver, scWin].forEach(s => s.classList.toggle('show', s === el)); }
 
+function resetLevelEntities() {
+  CRATES.forEach(c => {
+    c.alive = true; c.fuse = 0; c.mesh.visible = true;
+    if (c.band) c.band.visible = true;
+    if (c.top) c.top.visible = true;
+  });
+  FRUITS.forEach(f => { f.alive = true; f.mesh.visible = true; });
+  ENEMIES.forEach(e => {
+    e.alive = true; e.dead = 0; e.g.visible = true; e.g.scale.set(1, 1, 1);
+    e.z = e.z0; e.dir = 1; e.state = 'patrol'; e.ct = 0;
+    e.g.position.z = e.z; e.body.rotation.x = 0; e.body.position.x = 0;
+  });
+  PLATFORMS.forEach(p => { p.mt = 0; });
+}
+
+function useLevel(n) {
+  G.level = n;
+  if (n === 2) {
+    PLATFORMS = L2.platforms; CRATES = L2.crates; ENEMIES = L2.enemies; FRUITS = L2.fruits;
+    world.visible = false; world2.visible = true;
+    START_Z = 7; GOAL_Z = -113; CHECKPOINT_Z = -49; CHECKPOINT_Y = 7.2;
+    goal = L2.goal; checkpoint = L2.checkpoint;
+    applyPalette('night');
+  } else {
+    PLATFORMS = L1.platforms; CRATES = L1.crates; ENEMIES = L1.enemies; FRUITS = L1.fruits;
+    world.visible = true; world2.visible = false;
+    START_Z = 7; GOAL_Z = -248; CHECKPOINT_Z = -168; CHECKPOINT_Y = 0;
+    goal = L1.goal; checkpoint = L1.checkpoint;
+    applyPalette('day');
+  }
+  G.cratesTotal = CRATES.filter(c => c.type !== 'iron').length;
+  resetLevelEntities();
+}
+
 function startGame() {
   AU.init();
+  resetLevelEntities();
   G.mode = 'play';
   G.hearts = G.maxHearts;
   G.fruit = 0;
@@ -1226,6 +1435,8 @@ function togglePause() {
   else if (G.mode === 'pause') { G.mode = 'play'; show(null); }
 }
 document.getElementById('bStart').addEventListener('click', startGame);
+document.getElementById('bLevel2').addEventListener('click', () => { useLevel(2); startGame(); });
+document.getElementById('bNextLevel').addEventListener('click', () => { useLevel(2); startGame(); });
 document.getElementById('bAgain').addEventListener('click', startGame);
 document.getElementById('bNext').addEventListener('click', startGame);
 document.getElementById('bResume').addEventListener('click', togglePause);
@@ -1247,7 +1458,7 @@ function supportAt(x, z, yRef) {
   let best = -Infinity, plat = null;
   for (let i = 0; i < PLATFORMS.length; i++) {
     const p = PLATFORMS[i];
-    if (x > -p.w / 2 - 0.1 && x < p.w / 2 + 0.1 && z < p.maxZ + 0.1 && z > p.minZ - 0.1) {
+    if (Math.abs(x - p.x) < p.w / 2 + 0.1 && z < p.maxZ + 0.1 && z > p.minZ - 0.1) {
       if (p.y <= yRef + 0.06 && p.y > best) { best = p.y; plat = p; }
     }
   }
@@ -1255,7 +1466,7 @@ function supportAt(x, z, yRef) {
 }
 function railsFor(p) {
   if (!p) return null;
-  return { min: -p.w / 2 + 0.5, max: p.w / 2 - 0.5 };
+  return { min: p.x - p.w / 2 + 0.5, max: p.x + p.w / 2 - 0.5 };
 }
 
 /* =========================================================
@@ -1343,7 +1554,7 @@ function hurt() {
 }
 function respawn() {
   G.respawnLock = 1;
-  hero.pos.set(0, 0.02, G.checkpointZ);
+  hero.pos.set(0, CHECKPOINT_Y + 0.04, G.checkpointZ);
   hero.vel.set(0, 0, 0);
   hero.yaw = 0;
   hero.grounded = true;
@@ -1371,6 +1582,8 @@ function winGame() {
   document.getElementById('wFruit').textContent = ar(G.fruit);
   document.getElementById('wCrates').textContent = ar(G.crates) + '/' + ar(G.cratesTotal);
   document.getElementById('winSub').textContent = 'فلفل عدّى الطريق كله. أحسن وقت: ' + ar(G.best) + ' ثانية.';
+  const nextBtn = document.getElementById('bNextLevel');
+  if (nextBtn) nextBtn.style.display = (G.level === 1) ? '' : 'none';
   show(scWin);
 }
 
@@ -1409,11 +1622,11 @@ function updateHero(dt) {
     const p = PLATFORMS[i];
     if (p.y - 0.3 <= hero.pos.y) continue;
     const hw = p.w / 2 + HERO_R * 0.8;
-    if (hero.pos.x > -hw && hero.pos.x < hw && hero.pos.z < p.maxZ + HERO_R && hero.pos.z > p.minZ - HERO_R) {
-      const px = Math.min(hw - hero.pos.x, hero.pos.x + hw);
+    if (hero.pos.x > p.x - hw && hero.pos.x < p.x + hw && hero.pos.z < p.maxZ + HERO_R && hero.pos.z > p.minZ - HERO_R) {
+      const px = Math.min(p.x + hw - hero.pos.x, hero.pos.x - (p.x - hw));
       const pz = Math.min(p.maxZ + HERO_R - hero.pos.z, hero.pos.z - (p.minZ - HERO_R));
       if (px < pz) {
-        hero.pos.x += (hero.pos.x > 0 ? px : -px);
+        hero.pos.x += (hero.pos.x > p.x ? px : -px);
         hero.vel.x = 0;
       } else {
         hero.pos.z = (hero.pos.z > (p.minZ + p.maxZ) / 2) ? p.maxZ + HERO_R : p.minZ - HERO_R;
@@ -1424,6 +1637,7 @@ function updateHero(dt) {
 
   const s = supportAt(hero.pos.x, hero.pos.z, Math.max(yPrev, hero.pos.y));
   if (s.p) hero.rails = railsFor(s.p);
+  hero.plat = s.p || null;
   if (s.y > -Infinity && hero.vel.y <= 0 && hero.pos.y <= s.y + 0.03) {
     if (!hero.grounded) {
       const impact = -hero.vel.y;
@@ -1452,6 +1666,11 @@ function updateHero(dt) {
   } else {
     hero.grounded = false;
     hero.coyote = Math.max(0, hero.coyote - dt);
+  }
+
+  if (hero.grounded && hero.plat) {
+    hero.pos.x += hero.plat.dx || 0;
+    hero.pos.z += hero.plat.dz || 0;
   }
 
   if (hero.rails) {
@@ -1524,15 +1743,43 @@ function updateHero(dt) {
       continue;
     }
     e.t += dt;
-    e.z += e.dir * e.speed * dt;
-    if (e.z > e.z0 + e.range) { e.z = e.z0 + e.range; e.dir = -1; }
-    if (e.z < e.z0 - e.range) { e.z = e.z0 - e.range; e.dir = 1; }
-    e.g.position.z = e.z;
-    e.g.rotation.y = e.dir > 0 ? Math.PI : 0;
-    e.body.position.y = 0.62 + Math.abs(Math.sin(e.t * 7)) * 0.05;
-    e.legs.forEach((l, li) => { l.rotation.x = 0.2 + Math.sin(e.t * 9 + li) * 0.5; });
+    if (e.charger) {
+      const dz = hero.pos.z - e.z;
+      const near = Math.abs(dz) < 10 && Math.abs(hero.pos.y - e.yTop) < 2.4 && G.mode === 'play';
+      if (e.state === 'patrol') {
+        e.z += Math.sin(e.t * 1.2) * 0.6 * dt;
+        if (near) { e.state = 'wind'; e.ct = 0; AU.tone(170, 300, 0.3, 'sawtooth', 0.09); }
+      } else if (e.state === 'wind') {
+        e.ct += dt;
+        e.body.position.x = Math.sin(e.ct * 46) * 0.055;
+        e.body.rotation.x = -0.18 * Math.abs(Math.sin(e.ct * 16));
+        if (Math.random() < 0.25) puff(e.g.position.x, e.g.position.y + 0.9, e.z, 'dust', 1, 1.4, 0.3);
+        if (e.ct > 0.7) { e.state = 'charge'; e.ct = 0; e.cdir = dz >= 0 ? 1 : -1; AU.tone(320, 130, 0.2, 'square', 0.1); }
+      } else if (e.state === 'charge') {
+        e.ct += dt;
+        e.z += e.cdir * 10.5 * dt;
+        if (e.ct > 1.0 || e.z > e.z0 + e.range || e.z < e.z0 - e.range) { e.state = 'rest'; e.ct = 0; e.body.rotation.x = 0; }
+      } else {
+        e.ct += dt;
+        e.body.position.x = 0;
+        if (e.ct > 0.65) { e.state = 'patrol'; e.ct = 0; }
+      }
+      e.z = Math.max(e.z0 - e.range, Math.min(e.z0 + e.range, e.z));
+      e.g.position.z = e.z;
+      e.g.rotation.y = (e.state === 'charge' ? (e.cdir > 0 ? Math.PI : 0) : (dz > 0 ? Math.PI : 0));
+      e.body.position.y = 0.62 + Math.abs(Math.sin(e.t * (e.state === 'charge' ? 16 : 7))) * 0.06;
+      e.legs.forEach((l, li) => { l.rotation.x = 0.2 + Math.sin(e.t * (e.state === 'charge' ? 22 : 9) + li) * 0.5; });
+    } else {
+      e.z += e.dir * e.speed * dt;
+      if (e.z > e.z0 + e.range) { e.z = e.z0 + e.range; e.dir = -1; }
+      if (e.z < e.z0 - e.range) { e.z = e.z0 - e.range; e.dir = 1; }
+      e.g.position.z = e.z;
+      e.g.rotation.y = e.dir > 0 ? Math.PI : 0;
+      e.body.position.y = 0.62 + Math.abs(Math.sin(e.t * 7)) * 0.05;
+      e.legs.forEach((l, li) => { l.rotation.x = 0.2 + Math.sin(e.t * 9 + li) * 0.5; });
+    }
     const dx = Math.abs(hero.pos.x - e.g.position.x), dz = Math.abs(hero.pos.z - e.g.position.z);
-    if (dx < 0.98 && dz < 0.95 && hero.pos.y < 1.5) {
+    if (dx < 0.98 && dz < 0.95 && Math.abs(hero.pos.y - (e.yTop || 0)) < 1.6) {
       if (hero.vel.y < -1 && hero.pos.y > 0.45) { killEnemy(e, false); hero.vel.y = 9.5; }
       else if (hero.spin > 0.1) killEnemy(e, true);
       else hurt();
@@ -1576,14 +1823,14 @@ function updateHero(dt) {
   // ---- checkpoint ----
   if (!G.checkpointUsed && hero.pos.z < CHECKPOINT_Z) {
     G.checkpointUsed = true;
-    G.checkpointZ = -166;
+    G.checkpointZ = CHECKPOINT_Z + 2;
     checkpoint.userData.flag.material.color.set(0xffcc4d);
     toast('نقطة حفظ', 1300);
     AU.tone(660, 990, 0.18, 'triangle', 0.12);
   }
 
   // ---- chase ----
-  if (!G.chase && hero.pos.z < -172) {
+  if (G.level === 1 && !G.chase && hero.pos.z < -172) {
     G.chase = true;
     G.chaseT = 0;
     boulder.visible = true;
@@ -1725,6 +1972,8 @@ function updateCamera(dt) {
     camera.fov += (fov - camera.fov) * Math.min(1, 3 * dt);
     camera.updateProjectionMatrix();
   }
+  heroLamp.position.set(hero.pos.x, hero.pos.y + 1.6, hero.pos.z);
+  heroLamp.intensity = (G.level === 2) ? 2.2 : 0;
   sun.position.set(hero.pos.x + 12, 22, hero.pos.z + 8);
   sun.target.position.set(hero.pos.x, 0, hero.pos.z);
   sun.target.updateMatrixWorld();
@@ -1784,8 +2033,24 @@ function frame() {
 }
 let hudAcc = 0;
 function syncHudThrottled(dt) { hudAcc += dt; if (hudAcc > 0.12) { hudAcc = 0; syncHud(); } }
+function updateMovers(dt) {
+  for (let i = 0; i < PLATFORMS.length; i++) {
+    const p = PLATFORMS[i];
+    if (!p.move) { p.dx = p.dy = p.dz = 0; continue; }
+    p.mt = (p.mt || 0) + dt;
+    const m = p.move;
+    const off = Math.sin(p.mt * Math.PI * 2 / m.period + (m.phase || 0)) * m.amp;
+    const ox = p.x, oy = p.y, oz = p.g.position.z;
+    if (m.axis === 'x') { p.x = m.base + off; p.g.position.x = p.x; }
+    else if (m.axis === 'y') { p.y = m.base + off; p.g.position.y = p.y - p.baseY; }
+    else { const c = p.cz + off; p.minZ = c - p.len / 2; p.maxZ = c + p.len / 2; p.g.position.z = c; }
+    p.dx = p.x - ox; p.dy = p.y - oy; p.dz = p.g.position.z - oz;
+  }
+}
+
 function tickGame(dt) {
   G.time += dt;
+  updateMovers(dt);
   if (input.jumpPressed) { input.jumpPressed = false; doJump(); }
   if (input.spinPressed) { input.spinPressed = false; doSpin(); }
   updateHero(dt);
@@ -1806,7 +2071,9 @@ if (new URLSearchParams(location.search).get('nointro') === '1') startGame();
 
 /* hooks for automated play-testing */
 window.__felfel = {
-  G, hero, input, CRATES, ENEMIES, FRUITS, PLATFORMS,
+  G, hero, input, useLevel,
+  get CRATES() { return CRATES; }, get ENEMIES() { return ENEMIES; },
+  get FRUITS() { return FRUITS; }, get PLATFORMS() { return PLATFORMS; },
   start: startGame,
   tick(dt) { if (G.mode === 'play') tickGame(dt); },
   info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geoms: renderer.info.memory.geometries }; },
