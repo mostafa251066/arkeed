@@ -984,6 +984,7 @@ const G = {
   shake: 0,
   spinCD: 0,
   respawnLock: 0,
+  invuln: 0,
   won: false
 };
 try { G.best = parseFloat(localStorage.getItem('arkeed.felfel.best') || '') || null; } catch (e) { }
@@ -1190,6 +1191,8 @@ function startGame() {
   G.chaseT = 0;
   G.won = false;
   G.respawnLock = 0;
+  G.invuln = 0;
+  G.shake = 0;
   hero.pos.set(0, 0.02, START_Z);
   hero.vel.set(0, 0, 0);
   hero.yaw = 0;
@@ -1350,6 +1353,8 @@ function respawn() {
   G.invuln = Math.max(G.invuln, 1.4);
   if (G.chase) { boulder.position.z = hero.pos.z + 22; }
   camPos.set(hero.pos.x, hero.pos.y + 4.6, hero.pos.z + 9);
+  camLook.set(hero.pos.x * 0.55, hero.pos.y + 1.3, hero.pos.z - 3.9);
+  G.shake = 0;
   puff(hero.pos.x, hero.pos.y + 0.6, hero.pos.z, 'spark', 12, 5, 0.6);
 }
 
