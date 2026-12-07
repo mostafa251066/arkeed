@@ -523,15 +523,16 @@ function buildFox() {
 
   /* ---- bushy tail: big overlapping tufts, cream tip ---- */
   const tailRoot = new THREE.Group();
-  tailRoot.position.set(0, 0.0, 0.16);
+  tailRoot.position.set(0.05, 0.0, 0.16);
+  tailRoot.rotation.set(0.3, 1.45, 0.12);
   torso.add(tailRoot);
   const tailSegs = [];
-  const radii = [0.14, 0.175, 0.185, 0.155, 0.115];
+  const radii = [0.135, 0.16, 0.16, 0.135, 0.1];
   let parent = tailRoot;
   for (let i = 0; i < radii.length; i++) {
     const seg = new THREE.Group();
-    seg.position.set(0, 0, i === 0 ? 0 : 0.15);
-    seg.rotation.x = i === 0 ? -1.15 : (i < 2 ? 0.05 : 0.24);
+    seg.position.set(0, 0, i === 0 ? 0 : 0.125);
+    seg.rotation.x = i === 0 ? -0.28 : (i < 2 ? -0.04 : 0.12);
     parent.add(seg);
     const mat = i >= 4 ? creamM : furM;
     const s = addMesh(seg, new THREE.SphereGeometry(radii[i], 14, 12), mat, 0, 0, 0.05);
@@ -716,11 +717,11 @@ for (let i = 0; i < 22; i++) {
   const gate = new THREE.Group();
   gate.position.set(0, 0, 4);
   for (const s of [-1, 1]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 3.4, 8), M.trunk);
-    post.position.set(s * 3.4, 1.7, 0); post.castShadow = true; gate.add(post);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 4.6, 8), M.trunk);
+    post.position.set(s * 4.35, 2.3, 0); post.castShadow = true; gate.add(post);
   }
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.5, 0.4), M.woodDark);
-  beam.position.y = 3.3; beam.castShadow = true; gate.add(beam);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(9.3, 0.5, 0.4), M.woodDark);
+  beam.position.y = 4.5; beam.castShadow = true; gate.add(beam);
   world.add(gate);
 }
 
@@ -1211,7 +1212,7 @@ function startGame() {
     e.alive = true; e.dead = 0; e.g.visible = true; e.g.scale.setScalar(1); e.g.position.z = e.z;
   });
   G.cratesTotal = CRATES.filter(c => c.type !== 'iron').length;
-  camPos.set(hero.pos.x, hero.pos.y + 4.6, hero.pos.z + 9);
+  camPos.set(hero.pos.x, hero.pos.y + 4.1, hero.pos.z + 7.4);
   syncHud();
   show(null);
   toast('يلا يا فلفل!', 1500);
@@ -1693,8 +1694,8 @@ function animateHero(dt, spd) {
 
 function updateCamera(dt) {
   const chasing = G.chase;
-  const back = chasing ? 10.4 : 8.6;
-  const high = chasing ? 4.9 : 4.5;
+  const back = chasing ? 9.2 : 7.4;
+  const high = chasing ? 4.6 : 4.1;
   const desiredX = hero.pos.x * 0.62;
   const desiredY = Math.max(hero.pos.y + high, 3.2);
   const desiredZ = hero.pos.z + back;
@@ -1703,8 +1704,8 @@ function updateCamera(dt) {
   camPos.y += (desiredY - camPos.y) * kk;
   camPos.z += (desiredZ - camPos.z) * kk;
   camLook.x += (hero.pos.x * 0.55 - camLook.x) * kk;
-  camLook.y += (hero.pos.y + 1.45 - camLook.y) * kk;
-  camLook.z += (hero.pos.z - 4.6 - camLook.z) * kk;
+  camLook.y += (hero.pos.y + 1.3 - camLook.y) * kk;
+  camLook.z += (hero.pos.z - 3.9 - camLook.z) * kk;
 
   let sx = 0, sy = 0;
   if (G.shake > 0.001) {
