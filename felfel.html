@@ -1396,6 +1396,7 @@ function useLevel(n) {
 function startGame() {
   AU.init();
   resetLevelEntities();
+  G.cratesTotal = CRATES.filter(c => c.type !== 'iron').length;
   G.mode = 'play';
   G.hearts = G.maxHearts;
   G.fruit = 0;
