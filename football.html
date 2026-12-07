@@ -152,7 +152,7 @@ const camera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,0.5,700);
 
 /* ================= pitch size ================= */
 const L=44, W=26, HL=L/2, HW=W/2;
-const GOAL_W=5.2, GOAL_H=2.15, GOAL_D=2.0, BALL_R=0.22;
+const GOAL_W=4.8, GOAL_H=2.15, GOAL_D=2.0, BALL_R=0.22;
 const POST=GOAL_W/2;
 
 /* ================= sky & light ================= */
@@ -410,13 +410,17 @@ function kick(p,dx,dz,power,loft){
   ball.vx=dx/n*power;ball.vz=dz/n*power;ball.vy=loft||0;
   p.kickCool=0.24;
 }
-function shootBall(p,power,aimx,aimz){
-  const gx=p.dir*HL, gz=clamp(p.z*0.3,-POST*0.8,POST*0.8);
+function shootBall(p,power,aimx,aimz,ai){
+  const gx=p.dir*HL;
+  const gk=players.find(o=>o.team!==p.team&&o.role==='GK');
+  let gz;
+  if(ai){gz=clamp(p.z*0.3,-POST*0.8,POST*0.8)}
+  else{gz=gk?(gk.z>0?-POST*0.72:POST*0.72):0;gz=clamp(gz,-POST*0.78,POST*0.78)}
   let dx=aimx,dz=aimz;
   const ax=gx-p.x, az=gz-p.z, an=Math.hypot(ax,az)||1;
   if(!dx&&!dz){dx=ax;dz=az}
   else{const dn=Math.hypot(dx,dz)||1;dx=dx/dn*0.74+ax/an*0.26;dz=dz/dn*0.74+az/an*0.26}
-  const err=0.09+0.05*(1-power);
+  const err=(ai?0.16:0.07)+0.04*(1-power);
   dx+=rnd(-err,err);dz+=rnd(-err,err);
   kick(p,dx,dz,18.5+13*power, power>0.5?2.2+3.4*power:1.0+1.0*power);
   sfx('kick');
@@ -500,7 +504,7 @@ function updatePossession(dt){
   let best=null,bd=1e9;
   for(const p of players){
     if(p.kickCool>0)continue;
-    const r=p.role==='GK'?2.1:1.18;
+    const r=p.role==='GK'?2.35:1.18;
     const d=Math.hypot(p.x-ball.x,p.z-ball.z);
     if(d<r&&ball.y<1.25&&d<bd){bd=d;best=p}
   }
@@ -540,7 +544,7 @@ function formationTarget(p,hasBall){
 function gkAI(p,dt){
   const ownX=-p.dir*HL;
   const lineX=ownX+p.dir*0.95;
-  let tz=clamp(ball.z*0.72,-POST+0.35,POST-0.35);
+  let tz=clamp(ball.z*0.92,-POST+0.3,POST-0.3);
   let tx=lineX;
   if(!ball.owner){
     const sp=Math.hypot(ball.vx,ball.vz);
@@ -551,7 +555,7 @@ function gkAI(p,dt){
     const near=Math.hypot(ball.x-ownX,ball.z);
     if(near<8&&ball.y<1.6){tx=clamp(ball.x,ownX,ownX+p.dir*7);tz=clamp(ball.z,-POST-1.2,POST+1.2)}
   }
-  steer(p,tx,tz,dt,RUN*1.45,16);
+  steer(p,tx,tz,dt,RUN*1.6,18);
 }
 
 /* ================= outfield AI ================= */
@@ -562,7 +566,7 @@ function aiDribble(p,dt){
   if(p.think<=0){
     p.think=rnd(0.13,0.22);
     const dGoal=Math.hypot(gx-p.x,-p.z*0.4);
-    if(dGoal<11.5&&Math.abs(p.z)<HW*0.85&&Math.random()<0.42){shootBall(p,rnd(0.5,1),0,0);return}
+    if(dGoal<10.5&&Math.abs(p.z)<HW*0.85&&Math.random()<0.3){shootBall(p,rnd(0.5,1),0,0,true);return}
     if(oppD<3.6){
       const t=bestPass(p,0,0);
       if(t){passTo(p,t);return}
