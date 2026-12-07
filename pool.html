@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>بلياردو ٨ كور — أركيد</title>
+<meta name="description" content="بلياردو ٨ كور على الموبايل بإيد واحدة: سحب للتصويب، قوة للضربة، وفاولات حقيقية ضد الكمبيوتر.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1020'/%3E%3Crect x='8' y='20' width='16' height='4' rx='1.5' fill='%23ffcc4d'/%3E%3Crect x='10' y='14' width='12' height='4' rx='1.5' fill='%234cc9f0'/%3E%3Crect x='12' y='8' width='8' height='4' rx='1.5' fill='%23e4572e'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0b1020;--card:#16203c;--line:rgba(255,255,255,.10);--txt:#eef2ff;--muted:#9aa6c2;
+    --gold:#ffcc4d;--blue:#4cc9f0;--green:#4ade80;--red:#ff6b6b;
+    --felt1:#0f3d3a;--felt2:#0a2a2b;--rail:#5a3720;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    background:radial-gradient(900px 500px at 50% -10%,#1b2547 0%,var(--bg) 60%);
+    color:var(--txt);font-family:"Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;
+    -webkit-tap-highlight-color:transparent;overscroll-behavior:none;touch-action:manipulation;
+  }
+  .wrap{max-width:520px;margin:0 auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom));height:100%;display:flex;flex-direction:column;gap:6px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .brand{display:flex;align-items:center;gap:7px;font-weight:800;font-size:16px}
+  .brand svg{width:22px;height:22px}
+  .back{color:var(--muted);text-decoration:none;font-size:13px;border-bottom:1px solid rgba(255,255,255,.16);padding-bottom:1px}
+  .hud{display:flex;gap:6px;align-items:stretch}
+  .side{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px;min-width:0}
+  .side.on{border-color:var(--gold);box-shadow:0 0 0 1px rgba(255,204,77,.35) inset}
+  .side .who{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px;white-space:nowrap}
+  .side.on .who{color:var(--gold)}
+  .side .grp{font-size:13px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dotmini{width:11px;height:11px;border-radius:50%;flex:0 0 auto;border:1px solid rgba(0,0,0,.5)}
+  .dotmini.stripe{background:linear-gradient(180deg,#fff 0 28%,#ffd166 28% 72%,#fff 72%)}
+  .dotmini.solid{background:#ffd166}
+  .tableWrap{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+  canvas{display:block;border-radius:14px;touch-action:none;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+  .msg{min-height:18px;font-size:13px;color:var(--muted);text-align:center;line-height:1.4}
+  .msg b{color:var(--gold);font-weight:700}
+  .controls{display:flex;align-items:center;gap:8px}
+  .powerBox{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;min-width:0}
+  .powerBox .lbl{font-size:11px;color:var(--muted);display:flex;justify-content:space-between}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:none;margin:2px 0 0;direction:ltr}
+  input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:6px;background:linear-gradient(90deg,#4ade80,#ffcc4d 55%,#ff6b6b)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid #131b30;margin-top:-7px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+  input[type=range]::-moz-range-track{height:10px;border-radius:6px;background:linear-gradient(90deg,#4ade80,#ffcc4d 55%,#ff6b6b)}
+  input[type=range]::-moz-range-thumb{width:20px;height:20px;border:3px solid #131b30;border-radius:50%;background:#fff}
+  .spin{width:56px;height:56px;flex:0 0 auto;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff,#dfe6f5 60%,#aab6d0);position:relative;border:2px solid #0d1426;touch-action:none;box-shadow:0 4px 10px rgba(0,0,0,.4)}
+  .spin i{position:absolute;width:12px;height:12px;border-radius:50%;background:#e4572e;border:2px solid #fff;transform:translate(-50%,-50%);left:50%;top:50%;pointer-events:none}
+  .spin span{position:absolute;bottom:-15px;left:0;right:0;text-align:center;font-size:10px;color:var(--muted)}
+  .shoot{flex:0 0 auto;background:linear-gradient(180deg,#ffd964,#ffb520);color:#20180a;border:none;border-radius:14px;padding:0 16px;height:52px;font:inherit;font-weight:800;font-size:17px;box-shadow:0 8px 18px rgba(255,181,32,.25)}
+  .shoot:disabled{opacity:.45;box-shadow:none}
+  details{color:var(--muted);font-size:13px;line-height:1.7}
+  summary{cursor:pointer;color:var(--txt);font-weight:700;font-size:13px}
+  details div{padding-top:4px}
+  .over{position:fixed;inset:0;background:rgba(6,9,20,.9);display:flex;align-items:center;justify-content:center;padding:18px;z-index:40}
+  .over .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:380px;width:100%;text-align:center}
+  .over h2{margin:4px 0 8px;font-size:23px}
+  .over p{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.7}
+  .over button{width:100%;background:var(--gold);color:#20180a;border:none;border-radius:13px;padding:14px;font:inherit;font-weight:800;font-size:16px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="8" y="20" width="16" height="4" rx="1.5" fill="#ffcc4d"/><rect x="10" y="14" width="12" height="4" rx="1.5" fill="#4cc9f0"/><rect x="12" y="8" width="8" height="4" rx="1.5" fill="#e4572e"/></svg>
+      <span>بلياردو ٨ كور</span>
+    </div>
+    <a class="back" href="index.html">رجوع للألعاب</a>
+  </div>
+
+  <div class="hud">
+    <div class="side" id="sideYou">
+      <div class="who"><span class="dotmini solid" id="dotYou"></span><span>أنت</span></div>
+      <div class="grp" id="grpYou">مفتوحة</div>
+    </div>
+    <div class="side" id="sideAI">
+      <div class="who"><span class="dotmini stripe" id="dotAI"></span><span>الكمبيوتر</span></div>
+      <div class="grp" id="grpAI">مفتوحة</div>
+    </div>
+  </div>
+
+  <div class="tableWrap"><canvas id="cv" aria-label="ترابيزة البلياردو"></canvas></div>
+
+  <div class="msg" id="msg" aria-live="polite">اسحب على الترابيزة عشان تصوّب، بعدين اضرب.</div>
+
+  <div class="controls">
+    <div class="powerBox">
+      <div class="lbl"><span>القوة</span><span id="pwv">60%</span></div>
+      <input type="range" id="power" min="8" max="100" value="60" aria-label="قوة الضربة">
+    </div>
+    <div class="spin" id="spin" aria-label="اللفة على الكورة"><i id="spinDot"></i><span>لفة</span></div>
+    <button class="shoot" id="shoot">اضرب</button>
+  </div>
+
+  <details>
+    <summary>إزاي تلعب</summary>
+    <div>
+      اسحب صباعك على الترابيزة: الخط الأصفر بيوريك اتجاه الضربة. حدّد <b>القوة</b> من الشريط، وبعدين دوس <b>اضرب</b>.<br>
+      الدايرة الصغيرة على الكورة البيضا بتحدد نقطة اللفة (لفة على اليمين أو الشمال بتغيّر مسار الكورة بعد التصادم).<br>
+      أول كورة تدخل تحدد مجموعتك: <b>الكور الصحيحة</b> (١–٧) أو <b>المخططة</b> (٩–١٥).<br>
+      لو الكورة البيضا دخلت (سكراتش)، أو ضربت كورة غلط الأول، الخصم بياخد الكورة في إيده.<br>
+      خلّص كل كور مجموعتك الأول، وبعدين دخّل الكورة ٨ عشان تكسب. لو دخّلت الـ٨ بدري تخسر.
+    </div>
+  </details>
+</div>
+
+<div class="over hidden" id="over">
+  <div class="card">
+    <h2 id="overTitle"></h2>
+    <p id="overBody"></p>
+    <button id="overBtn">العب تاني</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var TW = 100, TH = 200;          // virtual table units (2:1)
+  var R = 3.4;                     // ball radius
+  var POT = 5.0;                   // pocket capture radius
+  var MAXSPEED = 170;
+
+  var cv = document.getElementById('cv');
+  var ctx = cv.getContext('2d');
+  var msgEl = document.getElementById('msg');
+  var powerEl = document.getElementById('power');
+  var pwvEl = document.getElementById('pwv');
+  var shootBtn = document.getElementById('shoot');
+  var spinEl = document.getElementById('spin');
+  var spinDot = document.getElementById('spinDot');
+  var overEl = document.getElementById('over');
+
+  var POCKETS = [
+    {x:0,y:0},{x:TW/2,y:0},{x:TW,y:0},
+    {x:0,y:TH},{x:TW/2,y:TH},{x:TW,y:TH}
+  ];
+
+  var COLORS = {1:'#f2c500',2:'#1f5fd0',3:'#d92b2b',4:'#6b2fb3',5:'#e07a1f',6:'#1f8a4c',7:'#7d2a2a',8:'#15161a',
+                9:'#f2c500',10:'#1f5fd0',11:'#d92b2b',12:'#6b2fb3',13:'#e07a1f',14:'#1f8a4c',15:'#7d2a2a'};
+
+  var state = {
+    phase:'aim',            // aim | rolling | placing | over
+    turn:'you',             // you | ai
+    balls:[],               // {n, x,y,vx,vy, potted, isCue}
+    groups:{you:null, ai:null},
+    ballInHand:false,
+    aim: -Math.PI/2,        // aim angle (radians)
+    power: 0.6,
+    spin:{x:0,y:0},
+    firstContact:null,      // ball number of first contact this shot
+    pottedThisShot:[],
+    cuePotted:false,
+    shotBy:'you',
+    openTable:true,
+    breakDone:false,
+    message:'',
+    over:null,
+    busyAI:false
+  };
+
+  // ---------- geometry / physics ----------
+  function dist(a,b){var dx=a.x-b.x, dy=a.y-b.y; return Math.sqrt(dx*dx+dy*dy);}
+  function unit(from,to){var dx=to.x-from.x, dy=to.y-from.y, d=Math.sqrt(dx*dx+dy*dy)||1; return {x:dx/d, y:dy/d};}
+  function active(){ return state.balls.filter(function(b){return !b.potted;}); }
+  function cueBall(){ return state.balls.find(function(b){return b.isCue;}); }
+  function byNum(n){ return state.balls.find(function(b){return b.n===n;}); }
+
+  function rack(){
+    var balls = [];
+    balls.push({n:0,isCue:true,x:TW*0.5,y:TH*0.74,vx:0,vy:0,potted:false});
+    // apex at y = TH*0.26, rows go up (towards 0)
+    var order = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15];
+    var k = 0;
+    var rowH = 2*R*0.866 + 0.06;
+    for (var row=0; row<5; row++){
+      for (var j=0; j<=row; j++){
+        var x = TW*0.5 + (j - row/2) * (2*R + 0.05);
+        var y = TH*0.26 - row*rowH;
+        balls.push({n:order[k++], x:x, y:y, vx:0, vy:0, potted:false});
+      }
+    }
+    return balls;
+  }
+
+  function resetGame(){
+    state.balls = rack();
+    state.phase = 'aim';
+    state.turn = 'you';
+    state.groups = {you:null, ai:null};
+    state.ballInHand = false;
+    state.aim = -Math.PI/2;
+    state.power = 0.6;
+    state.spin = {x:0,y:0};
+    state.openTable = true;
+    state.breakDone = false;
+    state.over = null;
+    state.shotBy = 'you';
+    state.firstContact = null;
+    state.pottedThisShot = [];
+    state.cuePotted = false;
+    state.busyAI = false;
+    overEl.classList.add('hidden');
+    setSpin(0,0);
+    say('اسحب على الترابيزة عشان تصوّب، بعدين اضرب.');
+    updateHud();
+    layout();
+  }
+
+  function say(t, keep){ msgEl.innerHTML = t; }
+
+  // ---------- rendering ----------
+  var view = {scale:1, ox:0, oy:0, w:0, h:0};
+
+  function layout(){
+    var wrapEl = cv.parentElement;
+    var availW = wrapEl.clientWidth;
+    var availH = wrapEl.clientHeight;
+    if (!availW || !availH) return;
+    var RAIL = 7.5, AW = TW + RAIL*2, AH = TH + RAIL*2;
+    var w = Math.min(availW, availH*(AW/AH));
+    var h = w*(AH/AW);
+    var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    cv.style.width = w + 'px';
+    cv.style.height = h + 'px';
+    cv.width = Math.round(w*dpr);
+    cv.height = Math.round(h*dpr);
+    view.rail = RAIL;
+    view.scale = (w*dpr)/AW;
+    view.ox = 0; view.oy = 0;
+    view.w = w; view.h = h;
+    view.dpr = dpr;
+    draw();
+  }
+
+  function px(x){ return x*view.scale; }
+
+  function draw(){
+    var s = view.scale;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.save();
+    ctx.scale(s,s);
+    ctx.translate(view.rail || 7.5, view.rail || 7.5);
+
+    // wood rail
+    var rail = view.rail || 7.5;
+    var grd = ctx.createLinearGradient(0,0,TW,TH);
+    grd.addColorStop(0,'#6b4326'); grd.addColorStop(.5,'#4a2c17'); grd.addColorStop(1,'#6b4326');
+    ctx.fillStyle = grd;
+    roundRect(-rail, -rail, TW+rail*2, TH+rail*2, 5);
+    ctx.fill();
+
+    // felt
+    var fg = ctx.createRadialGradient(TW/2, TH*0.42, 6, TW/2, TH*0.5, TH*0.72);
+    fg.addColorStop(0,'#12564c'); fg.addColorStop(.55,'#0d4038'); fg.addColorStop(1,'#082824');
+    ctx.fillStyle = fg;
+    roundRect(0,0,TW,TH,2.2);
+    ctx.fill();
+
+    // head string + spots
+    ctx.strokeStyle = 'rgba(255,255,255,.07)';
+    ctx.lineWidth = 0.35;
+    ctx.beginPath(); ctx.moveTo(0, TH*0.74); ctx.lineTo(TW, TH*0.74); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.10)';
+    ctx.beginPath(); ctx.arc(TW/2, TH*0.26, 0.5, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(TW/2, TH*0.74, 0.5, 0, 7); ctx.fill();
+
+    // pockets
+    POCKETS.forEach(function(p){
+      ctx.fillStyle = '#05070c';
+      ctx.beginPath(); ctx.arc(p.x, p.y, POT*1.02, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.arc(p.x, p.y, POT*1.02, 0, 7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 0.3;
+      ctx.beginPath(); ctx.arc(p.x, p.y, POT*1.25, 0, 7); ctx.stroke();
+    });
+
+    // aim guide
+    var cue = cueBall();
+    if (cue && !cue.potted && (state.phase==='aim' || state.phase==='placing') && state.turn==='you'){
+      drawAim(cue);
+    }
+
+    // balls
+    state.balls.forEach(function(b){ if (!b.potted) drawBall(b); });
+
+    // cue stick while aiming
+    if (cue && !cue.potted && state.phase==='aim' && state.turn==='you') drawCue(cue);
+
+    ctx.restore();
+  }
+
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function drawBall(b){
+    var col = b.isCue ? '#f7f5ee' : COLORS[b.n];
+    var isStripe = b.n > 8;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.beginPath(); ctx.ellipse(0.35, 0.5, R*1.02, R*0.95, 0, 0, 7); ctx.fill();
+    // base
+    var g = ctx.createRadialGradient(-R*0.35,-R*0.4, R*0.15, 0,0, R*1.12);
+    if (isStripe){
+      g.addColorStop(0,'#ffffff'); g.addColorStop(1,'#d8dbe4');
+    } else {
+      g.addColorStop(0, lighten(col,.45)); g.addColorStop(.65, col); g.addColorStop(1, lighten(col,-.25));
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0,0,R,0,7); ctx.fill();
+    if (isStripe){
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0,0,R,0,7); ctx.clip();
+      ctx.fillStyle = COLORS[b.n];
+      ctx.fillRect(-R, -R*0.52, R*2, R*1.04);
+      var sg = ctx.createLinearGradient(0,-R*0.5,0,R*0.5);
+      sg.addColorStop(0,'rgba(255,255,255,.45)'); sg.addColorStop(.5,'rgba(255,255,255,0)'); sg.addColorStop(1,'rgba(0,0,0,.25)');
+      ctx.fillStyle = sg; ctx.fillRect(-R,-R*0.52,R*2,R*1.04);
+      ctx.restore();
+    }
+    // number
+    if (!b.isCue){
+      ctx.fillStyle = '#fbfbf7';
+      ctx.beginPath(); ctx.arc(0,0,R*0.52,0,7); ctx.fill();
+      ctx.fillStyle = '#12141c';
+      ctx.font = '700 ' + (R*0.74) + 'px "Segoe UI",Tahoma,sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(b.n), 0, R*0.04);
+    }
+    // gloss
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.beginPath(); ctx.ellipse(-R*0.36,-R*0.44, R*0.24, R*0.15, -0.5, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.30)'; ctx.lineWidth = 0.18;
+    ctx.beginPath(); ctx.arc(0,0,R,0,7); ctx.stroke();
+    ctx.restore();
+  }
+
+  function lighten(hex, amt){
+    var c = hex.replace('#','');
+    if (c.length===3) c = c[0]+c[0]+c[1]+c[1]+c[2]+c[2];
+    var r = parseInt(c.slice(0,2),16), g = parseInt(c.slice(2,4),16), b = parseInt(c.slice(4,6),16);
+    if (amt>0){ r += (255-r)*amt; g += (255-g)*amt; b += (255-b)*amt; }
+    else { r *= (1+amt); g *= (1+amt); b *= (1+amt); }
+    return 'rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ')';
+  }
+
+  // ray from cue ball along aim; returns {t, ball, point}
+  function raycast(cue, ang){
+    var dx = Math.cos(ang), dy = Math.sin(ang);
+    var best = {t: 1e9, ball:null};
+    state.balls.forEach(function(b){
+      if (b.potted || b.isCue) return;
+      var ox = b.x - cue.x, oy = b.y - cue.y;
+      var proj = ox*dx + oy*dy;
+      if (proj <= 0) return;
+      var perp2 = ox*ox + oy*oy - proj*proj;
+      var rr = (2*R)*(2*R);
+      if (perp2 > rr) return;
+      var t = proj - Math.sqrt(rr - perp2);
+      if (t < best.t) best = {t:t, ball:b};
+    });
+    // walls
+    var tw = 1e9;
+    if (dx > 0) tw = Math.min(tw, (TW - R - cue.x)/dx);
+    if (dx < 0) tw = Math.min(tw, (R - cue.x)/dx);
+    if (dy > 0) tw = Math.min(tw, (TH - R - cue.y)/dy);
+    if (dy < 0) tw = Math.min(tw, (R - cue.y)/dy);
+    if (tw < best.t) best = {t: Math.max(tw,0), ball:null};
+    return best;
+  }
+
+  function drawAim(cue){
+    var ang = state.aim;
+    var hit = raycast(cue, ang);
+    var t = Math.min(hit.t, 400);
+    var gx = cue.x + Math.cos(ang)*t, gy = cue.y + Math.sin(ang)*t;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,204,77,.85)';
+    ctx.lineWidth = 0.42;
+    ctx.setLineDash([1.8,1.6]);
+    ctx.beginPath(); ctx.moveTo(cue.x + Math.cos(ang)*(R+0.2), cue.y + Math.sin(ang)*(R+0.2));
+    ctx.lineTo(gx, gy); ctx.stroke();
+    ctx.setLineDash([]);
+    // ghost ball at contact
+    ctx.strokeStyle = 'rgba(255,255,255,.75)';
+    ctx.lineWidth = 0.3;
+    ctx.beginPath(); ctx.arc(gx, gy, R, 0, 7); ctx.stroke();
+    if (hit.ball){
+      var u = unit({x:gx,y:gy}, hit.ball);
+      ctx.strokeStyle = 'rgba(76,201,240,.75)';
+      ctx.lineWidth = 0.42;
+      ctx.beginPath(); ctx.moveTo(hit.ball.x, hit.ball.y);
+      ctx.lineTo(hit.ball.x + u.x*10, hit.ball.y + u.y*10); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawCue(cue){
+    var ang = state.aim;
+    var back = R + 1.2 + state.power*6;
+    var len = 46;
+    var x1 = cue.x - Math.cos(ang)*back, y1 = cue.y - Math.sin(ang)*back;
+    var x2 = cue.x - Math.cos(ang)*(back+len), y2 = cue.y - Math.sin(ang)*(back+len);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x1+0.4,y1+0.5); ctx.lineTo(x2+0.4,y2+0.5); ctx.stroke();
+    var g = ctx.createLinearGradient(x1,y1,x2,y2);
+    g.addColorStop(0,'#e9dcc3'); g.addColorStop(.12,'#c9a76a'); g.addColorStop(1,'#7a4a1e');
+    ctx.strokeStyle = g; ctx.lineWidth = 1.15;
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    ctx.strokeStyle = '#3f7fd8'; ctx.lineWidth = 1.15;
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x1+Math.cos(ang)*-1.4, y1+Math.sin(ang)*-1.4); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- input ----------
+  function toTable(clientX, clientY){
+    var rect = cv.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left) / rect.width * TW,
+      y: (clientY - rect.top) / rect.height * TH
+    };
+  }
+
+  var dragging = false;
+  var placeOk = false;
+
+  cv.addEventListener('pointerdown', function(e){
+    e.preventDefault();
+    if (state.phase === 'over') return;
+    cv.setPointerCapture(e.pointerId);
+    var p = toTable(e.clientX, e.clientY);
+    if (state.phase === 'placing'){
+      dragging = true;
+      placeOk = tryPlaceCue(p);
+      return;
+    }
+    if (state.phase !== 'aim' || state.turn !== 'you') return;
+    dragging = true;
+    aimAt(p);
+  });
+
+  cv.addEventListener('pointermove', function(e){
+    if (!dragging) return;
+    e.preventDefault();
+    var p = toTable(e.clientX, e.clientY);
+    if (state.phase === 'placing'){ tryPlaceCue(p); return; }
+    if (state.phase !== 'aim' || state.turn !== 'you') return;
+    aimAt(p);
+  });
+
+  cv.addEventListener('pointerup', function(e){
+    dragging = false;
+    try { cv.releasePointerCapture(e.pointerId); } catch(_){}
+    if (state.phase === 'placing' && state.turn === 'you' && placeOk){
+      state.ballInHand = false;
+      state.phase = 'aim';
+      placeOk = false;
+      say('تمام. صوّب واضرب.');
+      updateHud();
+      draw();
+    }
+  });
+  cv.addEventListener('pointercancel', function(){ dragging = false; });
+
+  function aimAt(p){
+    var cue = cueBall();
+    if (!cue || cue.potted) return;
+    var dx = p.x - cue.x, dy = p.y - cue.y;
+    if (Math.sqrt(dx*dx+dy*dy) < 1.5) return;
+    state.aim = Math.atan2(dy, dx);
+    draw();
+  }
+
+  // spin widget
+  function setSpin(x, y){
+    state.spin.x = x; state.spin.y = y;
+    spinDot.style.left = (50 + x*34) + '%';
+    spinDot.style.top = (50 + y*34) + '%';
+  }
+  var spinDrag = false;
+  function spinFromEvent(e){
+    var rect = spinEl.getBoundingClientRect();
+    var cx = rect.left + rect.width/2, cy = rect.top + rect.height/2;
+    var dx = (e.clientX - cx) / (rect.width*0.42);
+    var dy = (e.clientY - cy) / (rect.height*0.42);
+    var m = Math.sqrt(dx*dx+dy*dy);
+    if (m > 1){ dx /= m; dy /= m; }
+    setSpin(dx, dy);
+  }
+  spinEl.addEventListener('pointerdown', function(e){ e.preventDefault(); spinDrag = true; spinEl.setPointerCapture(e.pointerId); spinFromEvent(e); });
+  spinEl.addEventListener('pointermove', function(e){ if (spinDrag){ e.preventDefault(); spinFromEvent(e); } });
+  spinEl.addEventListener('pointerup', function(e){ spinDrag = false; });
+  spinEl.addEventListener('pointercancel', function(){ spinDrag = false; });
+
+  powerEl.addEventListener('input', function(){
+    state.power = parseInt(powerEl.value,10)/100;
+    pwvEl.textContent = powerEl.value + '%';
+    draw();
+  });
+
+  shootBtn.addEventListener('click', function(){ if (state.phase==='aim' && state.turn==='you') shoot(); });
+
+  // ---------- audio ----------
+  var actx = null;
+  function beep(freq, dur, gain, type){
+    try{
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'sine'; o.frequency.value = freq;
+      g.gain.value = gain || 0.05;
+      o.connect(g); g.connect(actx.destination);
+      var t = actx.currentTime;
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      o.start(t); o.stop(t + dur + 0.01);
+    }catch(_){}
+  }
+
+  // ---------- shooting ----------
+  function shoot(){
+    var cue = cueBall();
+    if (!cue || cue.potted) return;
+    if (state.phase !== 'aim') return;
+    var speed = 26 + state.power * (MAXSPEED - 26);
+    cue.vx = Math.cos(state.aim) * speed;
+    cue.vy = Math.sin(state.aim) * speed;
+    state.phase = 'rolling';
+    state.firstContact = null;
+    state.pottedThisShot = [];
+    state.cuePotted = false;
+    state.shotBy = state.turn;
+    state.shotSpin = {x:state.spin.x, y:state.spin.y};
+    state.spinApplied = false;
+    beep(220, 0.07, 0.08, 'triangle');
+    updateHud();
+    say('...');
+  }
+
+  function tryPlaceCue(p){
+    var cue = cueBall();
+    if (!cue) return;
+    var x = Math.max(R+0.4, Math.min(TW-R-0.4, p.x));
+    var y = Math.max(R+0.4, Math.min(TH-R-0.4, p.y));
+    var ok = true;
+    state.balls.forEach(function(b){
+      if (b.isCue || b.potted) return;
+      var dx = b.x-x, dy = b.y-y;
+      if (Math.sqrt(dx*dx+dy*dy) < 2*R + 0.3) ok = false;
+    });
+    if (!ok) return false;
+    cue.x = x; cue.y = y; cue.vx = 0; cue.vy = 0;
+    draw();
+    return true;
+  }
+
+  // ---------- physics ----------
+  function stepPhysics(dt){
+    var balls = state.balls;
+    var i, j, b;
+    for (i=0;i<balls.length;i++){
+      b = balls[i];
+      if (b.potted) continue;
+      b.x += b.vx*dt; b.y += b.vy*dt;
+      // friction
+      var sp = Math.hypot(b.vx, b.vy);
+      if (sp > 0){
+        var ns = sp * (1 - 0.35*dt) - 16*dt;
+        if (ns < 1.6) ns = 0;
+        var k = ns/sp;
+        b.vx *= k; b.vy *= k;
+      }
+      // pockets
+      if (sp > 2){
+        for (j=0;j<POCKETS.length;j++){
+          var p = POCKETS[j];
+          var d = Math.hypot(b.x-p.x, b.y-p.y);
+          if (d < POT){
+            potBall(b);
+            break;
+          }
+        }
+      }
+      if (b.potted) continue;
+      // walls
+      if (b.x < R){ b.x = R; b.vx = -b.vx*0.84; wallSound(); }
+      if (b.x > TW-R){ b.x = TW-R; b.vx = -b.vx*0.84; wallSound(); }
+      if (b.y < R){ b.y = R; b.vy = -b.vy*0.84; wallSound(); }
+      if (b.y > TH-R){ b.y = TH-R; b.vy = -b.vy*0.84; wallSound(); }
+    }
+    // ball-ball
+    for (i=0;i<balls.length;i++){
+      for (j=i+1;j<balls.length;j++){
+        var a = balls[i], c = balls[j];
+        if (a.potted || c.potted) continue;
+        var dx = c.x-a.x, dy = c.y-a.y;
+        var d2 = dx*dx+dy*dy, rr = 2*R;
+        if (d2 > rr*rr || d2 === 0) continue;
+        var d = Math.sqrt(d2);
+        var nx = dx/d, ny = dy/d;
+        var overlap = rr - d;
+        a.x -= nx*overlap/2; a.y -= ny*overlap/2;
+        c.x += nx*overlap/2; c.y += ny*overlap/2;
+        var rvx = c.vx - a.vx, rvy = c.vy - a.vy;
+        var vn = rvx*nx + rvy*ny;
+        if (vn > 0) continue;
+        var e = 0.96;
+        var jimp = -(1+e)*vn/2;
+        a.vx -= jimp*nx; a.vy -= jimp*ny;
+        c.vx += jimp*nx; c.vy += jimp*ny;
+        // first contact tracking (cue ball)
+        if (state.firstContact === null){
+          if (a.isCue) state.firstContact = c.n;
+          else if (c.isCue) state.firstContact = a.n;
+        }
+        // spin effect on cue ball after first contact
+        if (!state.spinApplied && (a.isCue || c.isCue) && state.shotSpin){
+          var cueB = a.isCue ? a : c;
+          var sx = state.shotSpin.x, sy = state.shotSpin.y;
+          var spd = Math.hypot(cueB.vx, cueB.vy);
+          if (spd > 1 && (sx || sy)){
+            var vx = cueB.vx/spd, vy = cueB.vy/spd;
+            // side spin: perpendicular push; follow/draw: along travel
+            var px2 = -vy, py2 = vx;
+            cueB.vx += px2 * sx * spd * 0.35 + vx * (-sy) * spd * 0.45;
+            cueB.vy += py2 * sx * spd * 0.35 + vy * (-sy) * spd * 0.45;
+            state.spinApplied = true;
+          }
+        }
+        var impact = Math.abs(vn);
+        if (impact > 12) beep(340 + Math.min(impact,120)*2, 0.05, Math.min(0.09, impact/1400), 'square');
+      }
+    }
+  }
+
+  var lastWall = 0;
+  function wallSound(){
+    var now = Date.now();
+    if (now - lastWall > 90){ lastWall = now; beep(150, 0.05, 0.04, 'sine'); }
+  }
+
+  function potBall(b){
+    b.potted = true; b.vx = 0; b.vy = 0;
+    if (b.isCue){ state.cuePotted = true; }
+    else state.pottedThisShot.push(b.n);
+    beep(520, 0.12, 0.07, 'sine');
+  }
+
+  function anyMoving(){
+    return state.balls.some(function(b){ return !b.potted && (Math.abs(b.vx) > 0.4 || Math.abs(b.vy) > 0.4); });
+  }
+
+  // ---------- rules ----------
+  function groupOf(n){
+    if (n === 0 || n === 8) return null;
+    return n < 8 ? 'solids' : 'stripes';
+  }
+  function remaining(g){
+    if (!g) return 0;
+    return state.balls.filter(function(b){
+      return !b.potted && !b.isCue && groupOf(b.n) === g;
+    }).length;
+  }
+
+  function endShot(){
+    var shooter = state.shotBy;
+    var other = shooter === 'you' ? 'ai' : 'you';
+    var potted = state.pottedThisShot.slice();
+    var foul = false;
+    var reason = '';
+
+    // 8-ball resolution first
+    if (potted.indexOf(8) !== -1){
+      var myGroup = state.groups[shooter];
+      var cleared = myGroup ? remaining(myGroup) === 0 : false;
+      if (cleared && !state.cuePotted){
+        return finish(shooter === 'you' ? 'win' : 'lose',
+          shooter === 'you' ? 'دخّلت الـ٨ في الوقت الصح.' : 'الكمبيوتر دخّل الـ٨. الفرصة الجاية ليك.');
+      }
+      return finish(shooter === 'you' ? 'lose' : 'win',
+        shooter === 'you' ? 'الـ٨ دخلت بدري. لازم تخلّص مجموعتك الأول.' : 'الكمبيوتر دخّل الـ٨ بدري، فكسبت الفريم.');
+    }
+
+    // fouls
+    if (state.cuePotted){ foul = true; reason = 'الكورة البيضا دخلت (سكراتش).'; }
+    else if (state.firstContact === null){ foul = true; reason = 'ماضربتش أي كورة.'; }
+    else {
+      var myG = state.groups[shooter];
+      var fc = state.firstContact;
+      if (myG){
+        if (remaining(myG) === 0){
+          if (fc !== 8){ foul = true; reason = 'لازم تضرب الـ٨ الأول.'; }
+        } else if (groupOf(fc) !== myG){
+          foul = true; reason = 'ضربت كورة من مجموعة الخصم الأول.';
+        }
+      } else {
+        // open table: any ball except 8 is fine
+        if (fc === 8){ foul = true; reason = 'مينفعش تضرب الـ٨ والترابيزة لسه مفتوحة.'; }
+      }
+    }
+
+    // assign groups on open table
+    if (state.openTable && !foul){
+      var pottedNon8 = potted.filter(function(n){ return n !== 8; });
+      if (pottedNon8.length){
+        var g = groupOf(pottedNon8[0]);
+        state.groups[shooter] = g;
+        state.groups[other] = g === 'solids' ? 'stripes' : 'solids';
+        state.openTable = false;
+      }
+    }
+
+    var pottedMine = potted.filter(function(n){
+      var g = state.groups[shooter];
+      return n !== 8 && g && groupOf(n) === g;
+    }).length;
+
+    var keepTurn = !foul && pottedMine > 0;
+
+    // respot cue if scratched
+    if (state.cuePotted){
+      var cue = cueBall();
+      cue.potted = false; cue.vx = 0; cue.vy = 0;
+      cue.x = TW*0.5; cue.y = TH*0.74;
+      if (!cueSpotFree(cue.x, cue.y)){ cue.x = TW*0.5; cue.y = TH*0.5; }
+    }
+
+    if (state.groups[shooter] && remaining(state.groups[shooter]) === 0){
+      say(shooter === 'you' ? 'عندك الـ٨ بس. دخّلها.' : 'الكمبيوتر وصل للـ٨.');
+    }
+
+    if (foul){
+      state.ballInHand = true;
+      if (shooter === 'you'){ say('فاول: ' + reason + ' الكمبيوتر هياخد الكورة في إيده.'); }
+      else { say('الكمبيوتر عمل فاول: ' + reason + ' خد الكورة في إيدك.'); }
+      state.turn = other;
+    } else if (keepTurn){
+      state.turn = shooter;
+      if (shooter === 'you') say(pottedMine > 1 ? ('دخلت ' + pottedMine + ' كور. كمّل!') : 'دخلت كورة. كمّل!');
+      else say('الكمبيوتر دخل كورة وكمّل...');
+    } else {
+      state.turn = other;
+      say(shooter === 'you' ? 'الدور على الكمبيوتر...' : 'الدور عليك.');
+    }
+
+    state.phase = state.ballInHand ? 'placing' : 'aim';
+    state.breakDone = true;
+    updateHud();
+    draw();
+    if (state.turn === 'ai') setTimeout(aiTurn, 700);
+    else if (state.ballInHand) say('الكورة في إيدك: اسحب الكورة البيضا وحطها في مكان فاضي.');
+  }
+
+  function cueSpotFree(x,y){
+    return !state.balls.some(function(b){
+      if (b.isCue || b.potted) return false;
+      return Math.hypot(b.x-x, b.y-y) < 2*R + 0.4;
+    });
+  }
+
+  function finish(result, body){
+    state.phase = 'over';
+    state.over = result;
+    document.getElementById('overTitle').textContent = result === 'win' ? 'كسبت الفريم!' : 'خسرت الفريم';
+    document.getElementById('overBody').textContent = body;
+    overEl.classList.remove('hidden');
+    say(result === 'win' ? 'كسبت! اضغط العب تاني.' : 'خسرت. جرّب تاني.');
+    updateHud();
+    beep(result === 'win' ? 660 : 180, 0.3, 0.09, 'sine');
+  }
+
+  // ---------- HUD ----------
+  function updateHud(){
+    var youG = state.groups.you, aiG = state.groups.ai;
+    var nameG = function(g){ return g === 'solids' ? 'صحيحة' : (g === 'stripes' ? 'مخططة' : 'مفتوحة'); };
+    var grpYou = document.getElementById('grpYou');
+    var grpAI = document.getElementById('grpAI');
+    var nYou = remaining(youG), nAI = remaining(aiG);
+    grpYou.textContent = youG ? (nameG(youG) + ' · ' + nYou + ' فاضلين') : 'مفتوحة';
+    grpAI.textContent = aiG ? (nameG(aiG) + ' · ' + nAI + ' فاضلين') : 'مفتوحة';
+    document.getElementById('dotYou').className = 'dotmini ' + (youG === 'stripes' ? 'stripe' : 'solid');
+    document.getElementById('dotAI').className = 'dotmini ' + (aiG === 'solids' ? 'solid' : 'stripe');
+    document.getElementById('sideYou').classList.toggle('on', state.turn === 'you' && state.phase !== 'over');
+    document.getElementById('sideAI').classList.toggle('on', state.turn === 'ai' && state.phase !== 'over');
+    shootBtn.disabled = !(state.phase === 'aim' && state.turn === 'you');
+  }
+
+  // ---------- AI ----------
+  function aiTurn(){
+    if (state.phase === 'over') return;
+    if (state.turn !== 'ai') return;
+    var cue = cueBall();
+    if (state.ballInHand){
+      var spot = findCueSpot();
+      cue.x = spot.x; cue.y = spot.y;
+      state.ballInHand = false;
+      state.phase = 'aim';
+    }
+    var myG = state.groups.ai;
+    var targets;
+    if (!myG){
+      targets = state.balls.filter(function(b){ return !b.isCue && !b.potted && b.n !== 8; });
+    } else if (remaining(myG) === 0){
+      targets = state.balls.filter(function(b){ return b.n === 8 && !b.potted; });
+    } else {
+      targets = state.balls.filter(function(b){ return !b.isCue && !b.potted && groupOf(b.n) === myG; });
+    }
+    if (!targets.length){ return; }
+
+    var best = null;
+    targets.forEach(function(t){
+      POCKETS.forEach(function(p){
+        var u = unit(t, p);
+        var gx = t.x - u.x*(2*R), gy = t.y - u.y*(2*R);
+        if (gx < R || gx > TW-R || gy < R || gy > TH-R) return;
+        // cut angle
+        var toGhost = unit(cue, {x:gx,y:gy});
+        var cosCut = toGhost.x*u.x + toGhost.y*u.y;
+        if (cosCut < 0.2) return;
+        if (!pathClear(cue, {x:gx,y:gy}, [t])) return;
+        if (!pathClear(t, p, [cue])) return;
+        var d1 = Math.hypot(gx-cue.x, gy-cue.y), d2 = Math.hypot(p.x-t.x, p.y-t.y);
+        var score = cosCut*2.2 - (d1+d2)/260 + Math.random()*0.35;
+        if (!best || score > best.score) best = {score:score, angle:Math.atan2(gy-cue.y, gx-cue.x), d:d1+d2, target:t};
+      });
+    });
+
+    if (!best){
+      // safety: aim at nearest own target
+      var near = null;
+      targets.forEach(function(t){
+        var d = Math.hypot(t.x-cue.x, t.y-cue.y);
+        if (!near || d < near.d) near = {d:d, t:t};
+      });
+      if (!near) return;
+      var ang = Math.atan2(near.t.y-cue.y, near.t.x-cue.x);
+      best = {angle: ang, d: near.d, score:0};
+    }
+
+    var noise = (Math.random()-0.5) * 0.007;
+    state.aim = best.angle + noise;
+    state.power = Math.min(0.92, Math.max(0.35, 0.4 + best.d/230));
+    powerEl.value = Math.round(state.power*100);
+    pwvEl.textContent = powerEl.value + '%';
+    setSpin(0, 0);
+    draw();
+    setTimeout(function(){
+      if (state.phase === 'aim' && state.turn === 'ai') shoot();
+    }, 520);
+  }
+
+  function findCueSpot(){
+    var best = {x: TW*0.5, y: TH*0.74};
+    for (var i=0;i<80;i++){
+      var x = R+2 + Math.random()*(TW-2*R-4);
+      var y = TH*0.45 + Math.random()*(TH*0.5 - R);
+      if (cueSpotFree(x,y)){ best = {x:x, y:y}; break; }
+    }
+    return best;
+  }
+
+  // does the straight path from a to b avoid all balls in `ignore` (plus optional radius)?
+  function pathClear(a, b, ignore){
+    var d = Math.hypot(b.x-a.x, b.y-a.y);
+    if (d < 0.001) return true;
+    var ux = (b.x-a.x)/d, uy = (b.y-a.y)/d;
+    var blocked = false;
+    state.balls.forEach(function(o){
+      if (o.potted) return;
+      if (o === a) return;
+      if (ignore && ignore.indexOf(o) !== -1) return;
+      var ox = o.x - a.x, oy = o.y - a.y;
+      var proj = ox*ux + oy*uy;
+      if (proj < 0 || proj > d) return;
+      var perp = Math.abs(ox*uy - oy*ux);
+      if (perp < 2*R*0.96) blocked = true;
+    });
+    return !blocked;
+  }
+
+  // ---------- loop ----------
+  var last = 0;
+  function frame(ts){
+    if (!last) last = ts;
+    var dt = Math.min(0.05, (ts - last)/1000);
+    last = ts;
+    if (state.phase === 'rolling'){
+      var sub = 6, sdt = dt/sub;
+      for (var i=0;i<sub;i++) stepPhysics(sdt);
+      if (!anyMoving()){
+        // make sure everything stopped
+        state.balls.forEach(function(b){ b.vx = 0; b.vy = 0; });
+        endShot();
+      }
+      draw();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- boot ----------
+  document.getElementById('overBtn').addEventListener('click', function(){ resetGame(); });
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function(){ setTimeout(layout, 150); });
+
+  resetGame();
+  requestAnimationFrame(frame);
+  setTimeout(layout, 60);
+
+  // debug hooks for automated testing (no UI impact)
+  window.__pool = {
+    state: state,
+    shoot: shoot,
+    aim: function(deg){ state.aim = deg*Math.PI/180; draw(); },
+    aimAtBall: function(fromNum, toNum){
+      var a = byNum(fromNum), b = byNum(toNum);
+      if (!a || !b) return false;
+      state.aim = Math.atan2(b.y-a.y, b.x-a.x);
+      draw(); return true;
+    },
+    power: function(p){ state.power = p; powerEl.value = Math.round(p*100); draw(); },
+    place: function(x,y){ tryPlaceCue({x:x,y:y}); },
+    finish: finish,
+    reset: resetGame,
+    layout: layout,
+    remaining: remaining,
+    setGroups: function(you, ai){ state.groups.you = you; state.groups.ai = ai; state.openTable = false; updateHud(); },
+    setTurn: function(t){ state.turn = t; updateHud(); },
+    removeBalls: function(nums){ nums.forEach(function(n){ var b = byNum(n); if (b) b.potted = true; }); draw(); },
+    TW: TW, TH: TH, R: R
+  };
+})();
+</script>
+</body>
+</html>
