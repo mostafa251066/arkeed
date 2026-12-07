@@ -33,12 +33,14 @@
   .sc b{color:var(--txt);font-size:14px}
   .turn{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin:6px 0 10px}
   .board{position:relative;width:100%;aspect-ratio:1/1;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--board)}
-  .sq{position:absolute;width:12.5%;height:12.5%}
+  .sq{position:absolute;width:12.5%;height:12.5%;touch-action:manipulation;user-select:none;-webkit-user-select:none}
   .sq.dark{background:var(--light)}
   .sq.light{background:#151d36}
-  .sq.target::after{content:"";position:absolute;inset:30%;border-radius:50%;background:rgba(255,204,77,.85);box-shadow:0 0 10px rgba(255,204,77,.5)}
+  .sq.sel{box-shadow:inset 0 0 0 3px #fff;background-image:linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.14))}
+  .sq.target{background-image:linear-gradient(rgba(255,204,77,.22),rgba(255,204,77,.22));box-shadow:inset 0 0 0 3px rgba(255,204,77,.95)}
+  .sq.target::after{content:"";position:absolute;inset:32%;border-radius:50%;background:rgba(255,204,77,.95);box-shadow:0 0 12px rgba(255,204,77,.7)}
   .sq.last{outline:2px solid rgba(255,255,255,.18);outline-offset:-2px}
-  .pc{position:absolute;width:11%;height:11%;border-radius:50%;transform:translate(-50%,-50%);
+  .pc{position:absolute;width:12%;height:12%;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;
       transition:left .16s linear, top .16s linear;display:flex;align-items:center;justify-content:center;
       font-size:11px;font-weight:800;color:#10131f;z-index:3;border:2px solid rgba(0,0,0,.5);box-shadow:0 2px 5px rgba(0,0,0,.5)}
   .pc.p0{background:var(--gold)}
@@ -144,6 +146,7 @@
   var NAMES=["لاعب 1","لاعب 2"];
   var state={phase:"setup",board:[],turn:0,sel:null,targets:[],msg:"",last:null,players:[{name:"لاعب 1"},{name:"لاعب 2"}]};
   var $=function(id){return document.getElementById(id);};
+  function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} }
 
   /* ---------- الشبكة (عبر room.js) ---------- */
   function setNet(t){ var el=$("netMsg"); if(el) el.textContent=t||""; }
@@ -290,8 +293,12 @@
     var b=$("board");
     Array.prototype.slice.call(b.querySelectorAll(".pc")).forEach(function(e){e.remove();});
     Array.prototype.slice.call(b.querySelectorAll(".sq")).forEach(function(e){
-      e.classList.remove("target","last");
+      e.classList.remove("target","last","sel");
     });
+    if(state.sel){
+      var selSq=b.querySelector('.sq[data-rc="'+state.sel[0]+'-'+state.sel[1]+'"]');
+      if(selSq) selSq.classList.add("sel");
+    }
     state.targets.forEach(function(t){
       var sq=b.querySelector('.sq[data-rc="'+t.to[0]+'-'+t.to[1]+'"]');
       if(sq)sq.classList.add("target");
@@ -341,11 +348,41 @@
       sq.className="sq "+(isDark(r,c)?"dark":"light");
       sq.style.left=(c*12.5)+"%"; sq.style.top=(r*12.5)+"%";
       sq.dataset.rc=r+"-"+c;
-      sq.addEventListener("click",function(ev){
-        var parts=ev.currentTarget.dataset.rc.split("-");
-        tapCell(+parts[0],+parts[1]);
-      });
       b.appendChild(sq);
+    }
+    bindBoardTaps(b);
+  }
+
+  /* لمس متسامح: أي دوسة جوه المربع (أو قريب من حرفه) تتحسب على المربع */
+  function bindBoardTaps(b){
+    var downX=0,downY=0,downId=null;
+    function blocked(e){
+      var t=e.target;
+      return !!(t&&t.closest&&t.closest("button,input,a,summary,details,#over"));
+    }
+    function pointFrom(e){
+      var rect=b.getBoundingClientRect();
+      var fx=(e.clientX-rect.left)/rect.width, fy=(e.clientY-rect.top)/rect.height;
+      if(fx<-0.09||fx>1.09||fy<-0.09||fy>1.09) return null;
+      var c=Math.max(0,Math.min(7,Math.floor(fx*8)));
+      var r=Math.max(0,Math.min(7,Math.floor(fy*8)));
+      return [r,c];
+    }
+    function hit(e){ if(blocked(e)) return; var p=pointFrom(e); if(p) tapCell(p[0],p[1]); }
+    if(window.PointerEvent){
+      document.addEventListener("pointerdown",function(e){
+        if(e.button&&e.button!==0) return;
+        downX=e.clientX; downY=e.clientY; downId=e.pointerId;
+      },true);
+      document.addEventListener("pointerup",function(e){
+        if(downId!==null && e.pointerId!==downId) return;
+        downId=null;
+        if(Math.abs(e.clientX-downX)>18||Math.abs(e.clientY-downY)>18) return; // سحب مش دوسة
+        hit(e);
+      },true);
+      document.addEventListener("pointercancel",function(){ downId=null; },true);
+    } else {
+      document.addEventListener("click",hit);
     }
   }
 
@@ -355,16 +392,24 @@
     if(N.online&&N.host&&state.turn!==0) return;
     var pc=get(r,c);
     var t=state.targets.filter(function(x){return x.to[0]===r&&x.to[1]===c;})[0];
-    if(t){ makeMove(t); return; }
+    if(t){ buzz(10); makeMove(t); return; }
     if(pc&&pc.p===state.turn){
+      if(state.sel&&state.sel[0]===r&&state.sel[1]===c){ return; }   // نفس القطعة: الاختيار بيفضل
       var moves=allMoves(state.turn).filter(function(m){return m.from[0]===r&&m.from[1]===c;});
       state.sel=[r,c];
       state.targets=moves;
-      state.msg=moves.length?"اختار المربع":(allCaptures(state.turn).length?"فيه أكلة إجبارية بقطعة تانية":"القطعة دي مش بتتحرك دلوقتي");
+      state.msg=moves.length?"دوس على المربع المضوّي":(allCaptures(state.turn).length?"فيه أكلة إجبارية بقطعة تانية":"القطعة دي مش بتتحرك دلوقتي");
+      buzz(8);
       render();
       return;
     }
-    state.sel=null; state.targets=[]; state.msg=""; render();
+    if(state.sel){
+      state.msg="دوس على المربع المضوّي، أو اختار قطعة تانية من قطعك";
+      render();
+      return;
+    }
+    state.msg="اختار قطعة من قطعك";
+    render();
   }
 
   function makeMove(m){
