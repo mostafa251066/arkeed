@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>السلم والتعبان 3D — أركيد</title>
+<style>
+  html,body{margin:0;height:100%;background:#07080d;overflow:hidden}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:fixed;inset:auto 0 0 0;padding:14px 16px 18px;display:flex;align-items:center;justify-content:space-between;
+       font-family:"Segoe UI",Tahoma,system-ui,sans-serif;color:#eef2ff;background:linear-gradient(0deg,rgba(4,6,12,.85),transparent)}
+  #hud .t{font-weight:800;font-size:16px}
+  #hud .s{font-size:12px;color:#9aa6c2}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#9aa6c2;
+           font-family:system-ui,sans-serif;font-size:14px;background:#07080d}
+</style>
+</head>
+<body>
+<div id="loading">بنجهّز الترابيزة…</div>
+<div id="hud">
+  <div><div class="t">السلم والتعبان</div><div class="s">نسخة 3D — عيّنة للشكل</div></div>
+  <div class="s" id="fps"></div>
+</div>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const params=new URLSearchParams(location.search);
+const FIXED_T = params.has('t') ? parseFloat(params.get('t')) : null;
+const DURATION = 8;
+
+const W = window.innerWidth, H = window.innerHeight;
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(params.has('t') ? 1 : Math.min(window.devicePixelRatio, 2));
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#080a11');
+scene.fog = new THREE.Fog('#080a11', 26, 52);
+
+const camera = new THREE.PerspectiveCamera(38, W/H, 0.1, 200);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.06).texture;
+scene.environmentIntensity = 0.55;
+
+const key = new THREE.DirectionalLight('#fff2d2', 3.9);
+key.position.set(6, 14, 7);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left=-11; key.shadow.camera.right=11;
+key.shadow.camera.top=11; key.shadow.camera.bottom=-11;
+key.shadow.camera.near=2; key.shadow.camera.far=40;
+key.shadow.bias=-0.0006; key.shadow.radius=3.5;
+scene.add(key);
+
+const fill = new THREE.DirectionalLight('#8fb6ff', 0.5);
+fill.position.set(-9, 6, -6);
+scene.add(fill);
+
+const warm = new THREE.PointLight('#ffb066', 26, 26, 2);
+warm.position.set(-6, 3.4, 5.5);
+scene.add(warm);
+
+const rim2 = new THREE.DirectionalLight('#6fa8ff', 1.1);
+rim2.position.set(2, 5, -12);
+scene.add(rim2);
+
+const wood = (()=>{
+  const c=document.createElement('canvas'); c.width=1024; c.height=1024;
+  const g=c.getContext('2d');
+  g.fillStyle='#3a2418'; g.fillRect(0,0,1024,1024);
+  for(let i=0;i<2600;i++){
+    const y=Math.random()*1024;
+    g.strokeStyle=`rgba(${20+Math.random()*40},${10+Math.random()*22},${6+Math.random()*14},${0.06+Math.random()*0.16})`;
+    g.lineWidth=0.6+Math.random()*2.4;
+    g.beginPath(); g.moveTo(0,y);
+    for(let x=0;x<=1024;x+=32) g.lineTo(x, y+Math.sin((x+i)*0.011)*4+Math.sin(x*0.05)*1.6);
+    g.stroke();
+  }
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,3);
+  t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8;
+  return t;
+})();
+
+const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(11.5,11.5,0.7,96),
+  new THREE.MeshStandardMaterial({map:wood, color:'#c8a882', roughness:0.42, metalness:0.02}));
+tableTop.position.y=-0.35; tableTop.receiveShadow=true; scene.add(tableTop);
+
+const rim = new THREE.Mesh(new THREE.TorusGeometry(11.5,0.16,16,128),
+  new THREE.MeshStandardMaterial({color:'#2a1a10', roughness:0.35, metalness:0.5}));
+rim.rotation.x=Math.PI/2; rim.position.y=0.02; rim.castShadow=true; scene.add(rim);
+
+const TILE=1, GAP=0.06;
+const board = new THREE.Group(); scene.add(board);
+
+const tileGeo = new RoundedBoxGeometry(TILE-GAP, 0.18, TILE-GAP, 3, 0.045);
+const tilesLight=new THREE.InstancedMesh(tileGeo, new THREE.MeshStandardMaterial({color:'#efe4cc', roughness:0.55, metalness:0.02}), 50);
+const tilesDark =new THREE.InstancedMesh(tileGeo, new THREE.MeshStandardMaterial({color:'#1d3b32', roughness:0.62, metalness:0.03}), 50);
+tilesLight.castShadow=tilesDark.castShadow=true;
+tilesLight.receiveShadow=tilesDark.receiveShadow=true;
+
+function cellRC(n){ const i=n-1, row=Math.floor(i/10), k=i%10; return {row, col:(row%2===0)?k:9-k}; }
+function cellXZ(n){ const {row,col}=cellRC(n); return {x:(col-4.5)*TILE, z:(4.5-row)*TILE}; }
+
+{
+  const m=new THREE.Matrix4(); let a=0,b=0;
+  for(let n=1;n<=100;n++){
+    const {row,col}=cellRC(n); const {x,z}=cellXZ(n);
+    m.makeTranslation(x,0,z);
+    if((row+col)%2===0) tilesLight.setMatrixAt(a++,m); else tilesDark.setMatrixAt(b++,m);
+  }
+  tilesLight.instanceMatrix.needsUpdate=true; tilesDark.instanceMatrix.needsUpdate=true;
+  board.add(tilesLight, tilesDark);
+}
+
+const atlas=(()=>{
+  const c=document.createElement('canvas'); c.width=1024; c.height=1024;
+  const g=c.getContext('2d'); g.clearRect(0,0,1024,1024);
+  g.fillStyle='rgba(18,24,40,.88)';
+  g.font='800 46px "Segoe UI",Tahoma,sans-serif'; g.textAlign='left'; g.textBaseline='top';
+  for(let n=1;n<=100;n++){
+    const i=n-1, px=(i%10)*102.4, py=Math.floor(i/10)*102.4;
+    g.fillText(String(n), px+7, py+7);
+  }
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; return t;
+})();
+{
+  const pos=[],uv=[],idx=[]; let vi=0; const s=(TILE-GAP)*0.5;
+  for(let n=1;n<=100;n++){
+    const {x,z}=cellXZ(n); const i=n-1;
+    const u0=(i%10)/10, v0=1-(Math.floor(i/10)+1)/10;
+    pos.push(x-s,0.095,z+s, x+s,0.095,z+s, x+s,0.095,z-s, x-s,0.095,z-s);
+    uv.push(u0,v0, u0+0.1,v0, u0+0.1,v0+0.1, u0,v0+0.1);
+    idx.push(vi,vi+1,vi+2, vi,vi+2,vi+3); vi+=4;
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:atlas, transparent:true, depthWrite:false}));
+  mesh.renderOrder=2; board.add(mesh);
+}
+
+const LADDERS={4:14, 9:31, 21:42, 28:84, 36:44, 51:67, 71:91, 80:100};
+const SNAKES ={16:6, 47:26, 49:11, 62:19, 87:24, 93:73, 95:75};
+const brassMat=new THREE.MeshStandardMaterial({color:'#c9a227', roughness:0.28, metalness:0.85});
+const woodMat =new THREE.MeshStandardMaterial({color:'#8a5a33', roughness:0.45, metalness:0.05});
+
+function ladder(from,to){
+  const a=cellXZ(from), b=cellXZ(to);
+  const dx=b.x-a.x, dz=b.z-a.z, L=Math.hypot(dx,dz), up=0.95;
+  const g=new THREE.Group();
+  g.position.set((a.x+b.x)/2, 0.1, (a.z+b.z)/2);
+  g.rotation.y=Math.atan2(dx,dz);
+  const railGeo=new THREE.CylinderGeometry(0.055,0.055,Math.hypot(L,up),12);
+  [-0.34,0.34].forEach(off=>{
+    const rail=new THREE.Mesh(railGeo, woodMat);
+    rail.position.set(off, up/2, 0);
+    rail.rotation.x=Math.atan2(L,up);
+    rail.castShadow=true; rail.receiveShadow=true;
+    g.add(rail);
+  });
+  const rungs=Math.max(2, Math.round(L/0.62));
+  for(let i=1;i<rungs;i++){
+    const f=i/rungs;
+    const rung=new THREE.Mesh(new THREE.CylinderGeometry(0.042,0.042,0.78,10), brassMat);
+    rung.rotation.z=Math.PI/2;
+    rung.position.set(0, f*up, -L/2+f*L);
+    rung.castShadow=true; g.add(rung);
+  }
+  board.add(g);
+}
+Object.entries(LADDERS).forEach(([a,b])=>ladder(+a,+b));
+
+function snake(from,to,color){
+  const a=cellXZ(from), b=cellXZ(to);
+  const start=new THREE.Vector3(a.x,0.16,a.z), end=new THREE.Vector3(b.x,0.16,b.z);
+  const side=new THREE.Vector3(-(end.z-start.z),0,(end.x-start.x)).normalize();
+  const m1=start.clone().lerp(end,0.34).add(side.clone().multiplyScalar(0.8)).setY(0.6);
+  const m2=start.clone().lerp(end,0.68).add(side.clone().multiplyScalar(-0.8)).setY(0.45);
+  const curve=new THREE.CatmullRomCurve3([start,m1,m2,end]);
+  const SEG=34;
+  const mat=new THREE.MeshStandardMaterial({color, roughness:0.3, metalness:0.15});
+  const inst=new THREE.InstancedMesh(new THREE.SphereGeometry(1,14,12), mat, SEG);
+  inst.castShadow=true; inst.receiveShadow=true;
+  const m=new THREE.Matrix4(), q=new THREE.Quaternion(), sc=new THREE.Vector3(), p=new THREE.Vector3();
+  for(let i=0;i<SEG;i++){
+    const f=i/(SEG-1);
+    curve.getPointAt(f,p);
+    const r=0.145*(1-0.5*f)+0.022;
+    sc.set(r,r*1.05,r); m.compose(p,q,sc); inst.setMatrixAt(i,m);
+  }
+  inst.instanceMatrix.needsUpdate=true; board.add(inst);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.2,20,16), mat);
+  head.position.copy(start).setY(0.22); head.castShadow=true; board.add(head);
+  const eyeMat=new THREE.MeshStandardMaterial({color:'#0b0b0b', roughness:0.2});
+  [-1,1].forEach(s=>{
+    const e=new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8), eyeMat);
+    e.position.copy(start).add(new THREE.Vector3(0.07*s,0.3,0.13)); board.add(e);
+  });
+}
+snake(16,6,'#3fa06a'); snake(47,26,'#c2452f'); snake(49,11,'#3f7fa0'); snake(62,19,'#a05a3f');
+snake(87,24,'#7a5ac2'); snake(93,73,'#4a9a3f'); snake(95,75,'#b03f6a');
+
+function pawnGeo(){
+  const pts=[[0,0],[0.22,0],[0.24,0.04],[0.19,0.1],[0.1,0.18],[0.085,0.34],[0.13,0.4],
+             [0.16,0.44],[0.11,0.48],[0.17,0.56],[0.19,0.66],[0.14,0.74],[0,0.8]];
+  return new THREE.LatheGeometry(pts.map(([x,y])=>new THREE.Vector2(x,y)), 40);
+}
+const PAWN_COLORS=['#ffcc4d','#4cc9f0','#4ade80','#e0574a'];
+const pawns=[];
+for(let i=0;i<4;i++){
+  const mat=new THREE.MeshPhysicalMaterial({color:PAWN_COLORS[i], roughness:0.18, metalness:0.05,
+    clearcoat:1, clearcoatRoughness:0.12});
+  const p=new THREE.Mesh(pawnGeo(), mat);
+  p.castShadow=true; p.receiveShadow=true; p.scale.setScalar(0.95);
+  board.add(p); pawns.push(p);
+}
+
+function pipTexture(n){
+  const c=document.createElement('canvas'); c.width=c.height=256;
+  const g=c.getContext('2d');
+  g.fillStyle='#f6f1e4'; g.fillRect(0,0,256,256);
+  g.fillStyle='#20242e';
+  const L=0.24,R=0.76,T=0.24,B=0.76;
+  const layouts={1:[[0.5,0.5]],2:[[L,T],[R,B]],3:[[L,T],[0.5,0.5],[R,B]],
+    4:[[L,T],[R,T],[L,B],[R,B]],5:[[L,T],[R,T],[0.5,0.5],[L,B],[R,B]],
+    6:[[L,T],[R,T],[L,0.5],[R,0.5],[L,B],[R,B]]};
+  layouts[n].forEach(([x,y])=>{ g.beginPath(); g.arc(x*256,y*256,20,0,Math.PI*2); g.fill(); });
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+const dieMats=[1,6,2,5,3,4].map(n=>new THREE.MeshStandardMaterial({map:pipTexture(n), roughness:0.32, metalness:0.02}));
+const die=new THREE.Mesh(new RoundedBoxGeometry(0.62,0.62,0.62,4,0.08), dieMats);
+die.castShadow=true; die.receiveShadow=true; board.add(die);
+
+const HOP=[1,4,14];
+function placePawns(t){
+  pawns.forEach((p,i)=>{
+    if(i===0){
+      const seg=HOP.length-1;
+      const phase=Math.min(seg-0.0001, Math.max(0,(t/DURATION)*seg*1.4));
+      const k=Math.floor(phase), f=phase-k;
+      const a=cellXZ(HOP[k]), b=cellXZ(HOP[Math.min(k+1,seg)]);
+      const ease=f<0.5?2*f*f:1-Math.pow(-2*f+2,2)/2;
+      p.position.set(a.x+(b.x-a.x)*ease, 0.1+Math.sin(Math.PI*f)*0.55, a.z+(b.z-a.z)*ease);
+      p.scale.set(0.95,0.95*(1+Math.sin(Math.PI*f)*0.16),0.95);
+    } else {
+      const c=cellXZ([1,4,14,9][i]);
+      p.position.set(c.x,0.1,c.z); p.scale.setScalar(0.95);
+    }
+  });
+}
+function placeDie(t){
+  const f=(t/DURATION)%1;
+  if(f<0.16){
+    const k=f/0.16;
+    die.position.set(-3.2+Math.sin(k*Math.PI*3)*0.5, 0.1+Math.abs(Math.sin(k*Math.PI))*1.1, 3.6-k*0.5);
+    die.rotation.set(k*Math.PI*2.4, k*Math.PI*1.7, k*Math.PI*1.1);
+  } else {
+    const s=Math.min(1,(f-0.16)/0.12);
+    die.position.set(-3.2,0.1,3.1);
+    die.rotation.set(Math.PI*2.4*(1-s), Math.PI*1.7*(1-s)+0.35, Math.PI*1.1*(1-s));
+  }
+}
+function fitDistance(){
+  const vFov=camera.fov*Math.PI/180;
+  const half=6.3;
+  const dV=half/Math.tan(vFov/2);
+  const dH=half/(Math.tan(vFov/2)*camera.aspect);
+  return Math.max(dV,dH);
+}
+function cameraAt(t){
+  const k=(t/DURATION)*Math.PI*2;
+  const az=Math.sin(k)*0.13;                       // gentle sway, board stays square to the frame
+  const el=44*Math.PI/180 + Math.sin(k*2)*0.035;
+  const d=fitDistance()*1.06 + Math.sin(k)*0.5;
+  camera.position.set(Math.sin(az)*Math.cos(el)*d, Math.sin(el)*d, Math.cos(az)*Math.cos(el)*d);
+  camera.lookAt(0,0.55,0);
+}
+function frame(t){ placePawns(t); placeDie(t); cameraAt(t); renderer.render(scene,camera); }
+
+if(FIXED_T!==null){
+  frame(FIXED_T);
+  document.getElementById('loading').remove();
+  document.getElementById('hud').style.display='none';
+} else {
+  document.getElementById('loading').remove();
+  // camera is FIXED in play; only the pieces move
+  cameraAt(1.6);
+  const t0=performance.now();
+  function loop(now){
+    const t=((now-t0)/1000)%DURATION;
+    placePawns(t); placeDie(t);
+    renderer.render(scene,camera);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+}
+window.__frame=frame;
+window.__ready=true;
+window.addEventListener('resize',()=>{
+  camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  if(FIXED_T!==null) frame(FIXED_T);
+});
+</script>
+</body>
+</html>
