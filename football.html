@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a1230"><title>كورة — أركيد</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#050a1c;font-family:"Baloo Bhaijaan 2","Noto Sans Arabic",system-ui,Tahoma,sans-serif;color:#fff}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.sb{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;background:rgba(12,20,48,.82);border:2px solid rgba(255,255,255,.16);border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(6px);overflow:hidden;min-width:270px}
+.sbRow{display:flex;align-items:stretch;justify-content:center}
+.sb .team{display:flex;align-items:center;gap:8px;padding:6px 14px;font-weight:800;font-size:16px}
+.sb .dot{width:14px;height:14px;border-radius:4px}
+.sb .sc{display:flex;align-items:center;gap:6px;padding:6px 16px;font-size:30px;font-weight:800;background:rgba(255,255,255,.08);letter-spacing:1px}
+.sb .clock{border-top:1px solid rgba(255,255,255,.12);text-align:center;padding:3px 0;font-size:13px;font-weight:700;color:#c9d6ff;letter-spacing:.2px}
+.brand{position:fixed;bottom:calc(36px + env(safe-area-inset-bottom));right:14px;font-weight:800;font-size:19px;color:#ff7aa2;text-shadow:0 2px 0 rgba(0,0,0,.5)}
+.back{position:fixed;bottom:calc(36px + env(safe-area-inset-bottom));left:14px;color:#c9d6ff;text-decoration:none;font-size:13px;border-bottom:1px solid rgba(255,255,255,.3)}
+.foot{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));text-align:center;font-size:13px;color:#9fb0e0}
+</style></head><body>
+<div class="brand">أركيد</div><a class="back" href="index.html">رجوع للألعاب</a>
+<div class="sb">
+  <div class="sbRow">
+    <div class="team"><span class="dot" style="background:#2ea3f2"></span>الأزرق</div>
+    <div class="sc"><span id="s1">1</span><span style="opacity:.5">-</span><span id="s2">0</span></div>
+    <div class="team"><span class="dot" style="background:#ff4d6d"></span>الأحمر</div>
+  </div>
+  <div class="clock">الشوط الأول · 23:41</div>
+</div>
+<div class="foot">عينة شكل — الملعب واللاعبين</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x060c22);
+scene.fog=new THREE.Fog(0x060c22,120,340);
+const cam=new THREE.PerspectiveCamera(46,1,.5,900);
+
+// ---------- lights ----------
+scene.add(new THREE.HemisphereLight(0x9fc4ff,0x1a2a1a,0.55));
+const key=new THREE.DirectionalLight(0xfff6e0,2.6);key.position.set(-18,70,40);key.castShadow=true;
+key.shadow.mapSize.set(1024,1024);const sc=key.shadow.camera;sc.left=-60;sc.right=60;sc.top=80;sc.bottom=-80;sc.near=10;sc.far=220;
+scene.add(key);
+const fill=new THREE.DirectionalLight(0xbcd2ff,0.9);fill.position.set(40,50,-50);scene.add(fill);
+// floodlight pools
+[[-34,52],[-34,-52],[34,52],[34,-52]].forEach(([x,z])=>{const l=new THREE.PointLight(0xffffff,900,220,2);l.position.set(x,42,z);scene.add(l)});
+
+// ---------- pitch ----------
+const W=68,L=105;
+const px=15;  // pixels per metre
+const c=document.createElement('canvas');c.width=Math.round(W*px);c.height=Math.round(L*px);
+const g=c.getContext('2d');
+const bands=12;
+for(let i=0;i<bands;i++){g.fillStyle=i%2?'#2f7a3c':'#358a44';g.fillRect(0,i*c.height/bands,c.width,c.height/bands+1)}
+// subtle mow texture
+for(let i=0;i<9000;i++){g.fillStyle=Math.random()<.5?'rgba(255,255,255,.025)':'rgba(0,0,0,.035)';g.fillRect(Math.random()*c.width,Math.random()*c.height,3,10)}
+g.strokeStyle='#f2f7f4';g.lineWidth=4.5;g.lineCap='butt';
+const M=m=>m*px, CX=c.width/2, CY=c.height/2;
+g.strokeRect(M(1),M(1),c.width-M(2),c.height-M(2));
+g.beginPath();g.moveTo(M(1),CY);g.lineTo(c.width-M(1),CY);g.stroke();
+g.beginPath();g.arc(CX,CY,M(9.15),0,7);g.stroke();
+g.beginPath();g.arc(CX,CY,M(.4),0,7);g.fillStyle='#f2f7f4';g.fill();
+// penalty + goal areas both ends
+[[1,1],[1,-1]].forEach(([_,dir])=>{
+  const y0=dir>0?M(1):c.height-M(1)-M(16.5);
+  g.strokeRect(CX-M(20.15),y0,M(40.3),M(16.5));
+  const gy=dir>0?M(1):c.height-M(1)-M(5.5);
+  g.strokeRect(CX-M(9.16),gy,M(18.32),M(5.5));
+  const spotY=dir>0?M(12):c.height-M(12);
+  g.beginPath();g.arc(CX,spotY,M(.35),0,7);g.fill();
+  // arc
+  g.beginPath();g.arc(CX,spotY,M(9.15),dir>0?0.75:Math.PI-0.75,dir>0?Math.PI-0.75:0.75+Math.PI*2);g.stroke();
+});
+// corners
+[[M(1),M(1),0,Math.PI/2],[c.width-M(1),M(1),Math.PI/2,Math.PI],[M(1),c.height-M(1),-Math.PI/2,0],[c.width-M(1),c.height-M(1),Math.PI,Math.PI*1.5]].forEach(([x,y,a,b])=>{g.beginPath();g.arc(x,y,M(1),a,b);g.stroke()});
+const pitchTex=new THREE.CanvasTexture(c);pitchTex.anisotropy=8;pitchTex.colorSpace=THREE.SRGBColorSpace;
+const pitch=new THREE.Mesh(new THREE.PlaneGeometry(W,L).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({map:pitchTex}));
+pitch.receiveShadow=true;scene.add(pitch);
+// surround
+const surround=new THREE.Mesh(new THREE.PlaneGeometry(190,240).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:0x1d3a2a}));
+surround.position.y=-.06;surround.receiveShadow=true;scene.add(surround);
+
+// ---------- goals ----------
+function goal(sign){const gr=new THREE.Group();const mat=new THREE.MeshLambertMaterial({color:0xf4f7fb});
+  const h=2.44,w=7.32;
+  [-w/2,w/2].forEach(x=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,h,8),mat);p.position.set(x,h/2,0);p.castShadow=true;gr.add(p)});
+  const bar=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,w,8).rotateZ(Math.PI/2),mat);bar.position.set(0,h,0);gr.add(bar);
+  const netMat=new THREE.MeshBasicMaterial({color:0xdfe9ff,transparent:true,opacity:.16,side:THREE.DoubleSide,wireframe:true});
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(w,h,10,6),netMat);back.position.set(0,h/2,-1.9);gr.add(back);
+  const top=new THREE.Mesh(new THREE.PlaneGeometry(w,1.9,10,3),netMat);top.rotation.x=-Math.PI/2;top.position.set(0,h,-.95);gr.add(top);
+  gr.position.set(0,0,sign*(L/2));
+  if(sign<0)gr.rotation.y=Math.PI;
+  return gr}
+scene.add(goal(1),goal(-1));
+
+// ---------- stands ----------
+function crowdTex(c1,c2){const cv=document.createElement('canvas');cv.width=512;cv.height=256;const x=cv.getContext('2d');
+  const grd=x.createLinearGradient(0,0,0,256);grd.addColorStop(0,'#0d1630');grd.addColorStop(1,'#1b2745');x.fillStyle=grd;x.fillRect(0,0,512,256);
+  for(let i=0;i<7000;i++){const r=Math.random();x.fillStyle=r<.5?c1:r<.8?c2:r<.94?'#dfe7fb':'#20293f';
+    x.beginPath();x.arc(Math.random()*512,Math.random()*256,2.4+Math.random()*2.2,0,7);x.fill()}
+  for(let i=0;i<400;i++){x.fillStyle='rgba(255,255,255,.85)';x.fillRect(Math.random()*512,Math.random()*256,2,2)}
+  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,1.6);return t}
+function stand(len,c1,c2){
+  const gr=new THREE.Group();
+  const plinth=new THREE.Mesh(new THREE.BoxGeometry(len,2.4,20),new THREE.MeshLambertMaterial({color:0x222c47}));plinth.position.set(0,1.2,-9);gr.add(plinth);
+  const seats=new THREE.Mesh(new THREE.PlaneGeometry(len,13),new THREE.MeshBasicMaterial({map:crowdTex(c1,c2),color:0xa9b9d9}));
+  seats.position.set(0,8.6,-6.4);seats.rotation.x=-.62;gr.add(seats);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(len,20,1.2),new THREE.MeshLambertMaterial({color:0x18213a}));back.position.set(0,10,-16.5);gr.add(back);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(len+2,.9,21),new THREE.MeshLambertMaterial({color:0x2b3757}));roof.position.set(0,20.4,-8.6);gr.add(roof);
+  const under=new THREE.Mesh(new THREE.BoxGeometry(len+2,.4,21),new THREE.MeshBasicMaterial({color:0x0b1224}));under.position.set(0,19.95,-8.6);gr.add(under);
+  const lip=new THREE.Mesh(new THREE.BoxGeometry(len,1.2,1.2),new THREE.MeshLambertMaterial({color:0x6273a0}));lip.position.set(0,19.9,.3);gr.add(lip);
+  const ad=new THREE.Mesh(new THREE.PlaneGeometry(len,1.7),new THREE.MeshLambertMaterial({color:0x1b2a52}));ad.position.set(0,.85,.6);gr.add(ad);
+  const adTop=new THREE.Mesh(new THREE.PlaneGeometry(len,.5),new THREE.MeshBasicMaterial({color:0x2ea3f2}));adTop.position.set(0,1.95,.62);gr.add(adTop);
+  return gr}
+const s1=stand(120,'#2ea3f2','#ffffff');s1.position.set(0,0,-L/2-11);scene.add(s1);
+const s2=stand(120,'#ff4d6d','#ffffff');s2.position.set(0,0,L/2+11);s2.rotation.y=Math.PI;scene.add(s2);
+const s3=stand(150,'#ffd23f','#2ea3f2');s3.position.set(-W/2-13,0,0);s3.rotation.y=Math.PI/2;scene.add(s3);
+const s4=stand(150,'#3fc060','#ffffff');s4.position.set(W/2+13,0,0);s4.rotation.y=-Math.PI/2;scene.add(s4);
+
+// ---------- floodlight towers ----------
+function tower(x,z){const gr=new THREE.Group();
+  const poleMat=new THREE.MeshLambertMaterial({color:0x4a5878});
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.5,.9,42,8),poleMat);pole.position.y=21;gr.add(pole);
+  const panel=new THREE.Mesh(new THREE.BoxGeometry(9,3.6,1),new THREE.MeshLambertMaterial({color:0x2b3550}));panel.position.y=42;gr.add(panel);
+  const lampMat=new THREE.MeshBasicMaterial({color:0xfffbe8});
+  for(let i=0;i<4;i++)for(let j=0;j<2;j++){const l=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.4),lampMat);
+    l.position.set(-3.1+i*2.1,42.7-j*1.7,0.55);gr.add(l)}
+  const glowTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');
+    const rg=x.createRadialGradient(64,64,2,64,64,64);rg.addColorStop(0,'rgba(255,255,235,.95)');rg.addColorStop(.45,'rgba(200,225,255,.35)');rg.addColorStop(1,'rgba(160,200,255,0)');
+    x.fillStyle=rg;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(cv)})();
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.85}));
+  glow.position.set(0,42,1);glow.scale.set(26,26,1);gr.add(glow);
+  gr.position.set(x,0,z);return gr}
+[[-40,-60],[-40,60],[40,-60],[40,60]].forEach(([x,z])=>scene.add(tower(x,z)));
+
+// ---------- players ----------
+function player(shirt,shorts,skin,n){const gr=new THREE.Group();
+  const legMat=new THREE.MeshLambertMaterial({color:skin}),shortMat=new THREE.MeshLambertMaterial({color:shorts}),shirtMat=new THREE.MeshLambertMaterial({color:shirt});
+  [-1,1].forEach(s=>{const leg=new THREE.Mesh(new THREE.CylinderGeometry(.16,.13,1.05,7),legMat);leg.position.set(s*.24,.55,0);gr.add(leg);
+    const sock=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.34,7),shortMat);sock.position.set(s*.24,.2,0);gr.add(sock);
+    const boot=new THREE.Mesh(new THREE.BoxGeometry(.26,.14,.5),new THREE.MeshLambertMaterial({color:0x1b1b22}));boot.position.set(s*.24,.07,.09);gr.add(boot)});
+  const sh=new THREE.Mesh(new THREE.CylinderGeometry(.34,.3,.55,9),shortMat);sh.position.y=1.15;gr.add(sh);
+  const torso=new THREE.Mesh(new RoundedBoxGeometry(.62,.78,.36,2,.12),shirtMat);torso.position.y=1.72;gr.add(torso);
+  const sleeve=(s)=>{const a=new THREE.Mesh(new THREE.CylinderGeometry(.11,.1,.62,7),shirtMat);a.position.set(s*.42,1.62,0);a.rotation.z=s*.16;gr.add(a);
+    const h=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),legMat);h.position.set(s*.47,1.3,0);gr.add(h)};
+  sleeve(-1);sleeve(1);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),legMat);head.position.y=2.28;gr.add(head);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.225,12,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({color:n===0?0x2b1d12:0x3b2a1a}));hair.position.y=2.31;gr.add(hair);
+  gr.traverse(o=>{if(o.isMesh)o.castShadow=true});
+  return gr}
+
+const blue=[0x2ea3f2,0x0f2f66],red=[0xff4d6d,0x5a0f22];
+const form=[[0,-46],[ -14,-24],[14,-24],[-22,-6],[22,-6],[0,-4],[-9,10],[9,10],[-18,26],[18,26],[0,34]];
+form.forEach(([x,z],i)=>{const p=player(blue[0],blue[1],0xe8b48a,i%2);p.position.set(x,0,z);p.rotation.y=Math.PI+ (Math.random()-.5)*.6;scene.add(p)});
+const form2=[[0,40],[-12,20],[12,20],[-20,2],[20,2],[0,0],[-8,-14],[8,-14],[-16,-30],[16,-30],[0,-40]];
+form2.forEach(([x,z],i)=>{const p=player(red[0],red[1],0xd79b6a,i%2);p.position.set(x,0,z);p.rotation.y=(Math.random()-.5)*.6;scene.add(p)});
+// goalkeepers
+const gk1=player(0x3fc060,0x1d5c2c,0xe8b48a,0);gk1.position.set(0,0,-49.5);gk1.rotation.y=Math.PI;scene.add(gk1);
+const gk2=player(0xffd23f,0x7a5a00,0xd79b6a,0);gk2.position.set(0,0,49.5);scene.add(gk2);
+
+// ball
+const ballTex=(()=>{const cv=document.createElement('canvas');cv.width=128;cv.height=64;const x=cv.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,128,64);
+  for(let i=0;i<14;i++){x.fillStyle='#20222b';x.beginPath();const cx=Math.random()*128,cy=Math.random()*64,r=6+Math.random()*4;
+    for(let k=0;k<5;k++){const a=k/5*Math.PI*2;const px2=cx+Math.cos(a)*r,py=cy+Math.sin(a)*r;k?x.lineTo(px2,py):x.moveTo(px2,py)}x.closePath();x.fill()}
+  return new THREE.CanvasTexture(cv)})();
+const ball=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),new THREE.MeshLambertMaterial({map:ballTex}));
+ball.position.set(3,.34,2);ball.castShadow=true;scene.add(ball);
+
+// ---------- camera ----------
+const params=new URLSearchParams(location.search);
+function place(){
+  const w=innerWidth,h=innerHeight;renderer.setSize(w,h);cam.aspect=w/h;
+  cam.position.set(44,50,104);cam.lookAt(0,0,-14);cam.fov=33;cam.updateProjectionMatrix();
+  if(params.has('cam')){const v=params.get('cam').split(',').map(Number);cam.position.set(v[0],v[1],v[2]);cam.lookAt(0,0,v[3]||0)}
+  if(params.has('fov')){cam.fov=Number(params.get('fov'));cam.updateProjectionMatrix()}
+  if(params.has('ty')){const v=params.get('cam').split(',').map(Number);cam.lookAt(0,Number(params.get('ty')),v[3]||0)}
+  cam.updateProjectionMatrix()}
+addEventListener('resize',place);place();
+let n=0;function loop(){requestAnimationFrame(loop);n+=.016;ball.rotation.y=n*.4;renderer.render(scene,cam)}
+loop();
+window.__F={scene,cam,renderer};
+</script></body></html>
