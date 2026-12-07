@@ -73,6 +73,7 @@
       <label style="font-size:13px;color:var(--muted)">اسمك</label>
       <input id="myName" maxlength="12" placeholder="اسمك" style="width:100%;margin-top:8px;background:#0f1730;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:12px;font:inherit;font-size:16px">
       <button class="primary" id="createBtn">اعمل غرفة جديدة</button>
+      <button class="primary" id="soloBtn" style="background:#2a3557;color:#eef2ff;margin-top:10px">العب لوحدك ضد الكمبيوتر</button>
       <div style="display:flex;gap:8px;margin-top:12px">
         <input id="joinCode" inputmode="numeric" maxlength="5" placeholder="كود الغرفة (٥ أرقام)" style="flex:1;background:#0f1730;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:12px;font:inherit;font-size:16px">
         <button class="pill" id="joinBtn" style="white-space:nowrap">ادخل بالكود</button>
@@ -109,7 +110,7 @@
       <button class="pill" id="passBtn" style="display:none">باص</button>
     </div>
 
-    <div class="card" style="margin-top:14px">
+    <div class="card" id="chatCard" style="margin-top:14px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <b style="font-size:15px">الشات</b>
         <div class="row">
@@ -144,7 +145,7 @@ var RELAY="https://ntfy.sh/";
 var COLORS=["#ffcc4d","#4cc9f0","#4ade80","#a78bfa"];
 var PIPS={0:[],1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 
-var N={topic:"",es:null,seen:{},host:false,myId:"",name:"",online:false,room:""};
+var N={topic:"",es:null,seen:{},host:false,myId:"",name:"",online:false,room:"",solo:false};
 var pub={phase:"lobby",players:[],board:[],left:null,right:null,boneyard:0,turn:0,msg:"",winner:null};
 var myHand=[];
 var H={players:[],board:[],left:null,right:null,boneyard:[],turn:0,phase:"lobby",passes:0,msg:"",winner:null};
@@ -163,7 +164,7 @@ function tileEl(t,cls){var d=document.createElement("div");d.className="tile"+(c
   d.appendChild(pips(t[0]));d.appendChild(pips(t[1]));return d;}
 
 /* ---------- shared room layer (room.js) ---------- */
-function send(o){ return Room.send(o); }
+function send(o){ if(N.solo) return; return Room.send(o); }
 function setNet(t){ var el=$("netMsg"); if(el) el.textContent=t||""; }
 Room.on("net", setNet);
 
@@ -274,6 +275,38 @@ function hostPublic(){
     players:H.players.map(function(p){return {id:p.id,name:p.name,color:p.color,count:p.hand.length};}),
     board:H.board,left:H.left,right:H.right,boneyard:H.boneyard.length,turn:H.turn,msg:H.msg,winner:H.winner};
 }
+/* ---------- الكمبيوتر في اللعب الفردي ---------- */
+function maybeAI(){
+  if(!N.solo||H.phase!=="play"||H.turn!==1) return;
+  setTimeout(aiMove, 850);
+}
+function aiMove(){
+  if(!N.solo||H.phase!=="play"||H.turn!==1) return;
+  var me=H.players[1];
+  var idxs=[];
+  me.hand.forEach(function(t,i){ if(hostPlayable(t)) idxs.push(i); });
+  if(!idxs.length){
+    if(H.boneyard.length){ hostDraw(1); return; }
+    hostPass(1); return;
+  }
+  var best=idxs[0],bestScore=-999,bestSide="R";
+  idxs.forEach(function(i){
+    var t=me.hand[i], sides=[];
+    if(!H.board.length) sides=["R"];
+    else {
+      if(t[0]===H.left||t[1]===H.left) sides.push("L");
+      if(t[0]===H.right||t[1]===H.right) sides.push("R");
+    }
+    sides.forEach(function(sd){
+      var newEnd = sd==="L" ? (t[0]===H.left?t[1]:t[0]) : (t[0]===H.right?t[1]:t[0]);
+      var follow=0;
+      me.hand.forEach(function(o,j){ if(j===i) return; if(o[0]===newEnd||o[1]===newEnd) follow++; });
+      var sc=t[0]+t[1]+follow*3;
+      if(sc>bestScore){ bestScore=sc; best=i; bestSide=sd; }
+    });
+  });
+  hostPlace(1, best, bestSide);
+}
 function hostBroadcast(){
   send({k:"state",s:hostPublic()});
   H.players.forEach(function(p){ send({k:"hand",to:p.id,s:p.hand}); });
@@ -281,6 +314,7 @@ function hostBroadcast(){
   var me=H.players.filter(function(p){return p.id===N.myId;})[0];
   if(me) myHand=me.hand;
   render();
+  maybeAI();
 }
 
 /* ---------- render ---------- */
@@ -304,6 +338,7 @@ function render(){
     return;
   }
   $("setup").classList.add("hidden"); $("lobby").classList.add("hidden"); $("game").classList.remove("hidden");
+  $("chatCard").style.display=N.solo?"none":"block";
 
   var sc=$("scores"); sc.innerHTML="";
   pub.players.forEach(function(p,i){
@@ -395,6 +430,14 @@ $("joinBtn").onclick=function(){
   pub=emptyPub();
   render();
   $("roomCode").textContent=code;
+};
+$("soloBtn").onclick=function(){
+  N.solo=true; N.host=true; N.myId="me"; N.name=($("myName").value||"انت");
+  H.players=[{id:"me",name:N.name,color:COLORS[0],hand:[]},{id:"cpu",name:"الكمبيوتر",color:COLORS[1],hand:[]}];
+  H.phase="lobby";
+  pub=emptyPub([{id:"me",name:N.name,color:COLORS[0],count:0},{id:"cpu",name:"الكمبيوتر",color:COLORS[1],count:0}]);
+  render();
+  hostDeal();
 };
 $("startBtn").onclick=function(){ localAction({k:"start"}); };
 $("drawBtn").onclick=function(){ localAction({k:"draw"}); };
