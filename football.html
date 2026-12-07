@@ -143,8 +143,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const qs=new URLSearchParams(location.search);
 const canvas=document.getElementById('c');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+const DPR=Math.min(window.devicePixelRatio||1,1.75);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:(window.devicePixelRatio||1)<2,powerPreference:'high-performance'});
+renderer.setPixelRatio(DPR);
 renderer.setSize(innerWidth,innerHeight,false);
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,0.5,700);
