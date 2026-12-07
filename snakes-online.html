@@ -27,7 +27,7 @@
   .primary:disabled{opacity:.45}
   .ghost{display:block;width:100%;margin-top:8px;background:#1b2444;border:1px solid var(--line);border-radius:14px;padding:13px;font-weight:700;font-size:15px;text-align:center}
   input{width:100%;background:#0f1730;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:12px;font:inherit;font-size:16px;margin-top:8px}
-  .code{font-size:34px;font-weight:800;letter-spacing:6px;text-align:center;color:var(--gold);margin:6px 0;font-family:ui-monospace,monospace;direction:ltr}
+  .code{font-size:34px;font-weight:800;letter-spacing:10px;text-align:center;color:var(--gold);margin:6px 0;font-family:ui-monospace,monospace;direction:ltr}
   .plist{display:grid;gap:6px;margin-top:10px}
   .prow{display:flex;align-items:center;gap:8px;background:#131c34;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}
   .dot{width:12px;height:12px;border-radius:50%}
@@ -73,7 +73,7 @@
       <input id="myName" type="text" maxlength="12" placeholder="اسمك" aria-label="اسمك">
       <button class="primary" id="createBtn">اعمل غرفة جديدة</button>
       <div style="height:14px"></div>
-      <input id="joinCode" type="text" maxlength="6" placeholder="كود الغرفة" aria-label="كود الغرفة"
+      <input id="joinCode" type="text" maxlength="5" inputmode="numeric" placeholder="كود الغرفة (٥ أرقام)" aria-label="كود الغرفة"
              style="text-align:center;letter-spacing:4px;font-family:ui-monospace,monospace;direction:ltr">
       <button class="ghost" id="joinBtn">ادخل بالكود</button>
       <div class="msg" id="setupMsg"></div>
@@ -134,12 +134,12 @@
   var LADDERS={4:14,9:31,21:42,28:84,36:44,51:67,71:91,80:100};
   var SNAKES={16:6,47:26,49:11,62:19,87:24,93:73,95:75};
   var RELAY="https://ntfy.sh/";
-  var ALPHA="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var DIGITS="0123456789";
 
   var N={topic:"",es:null,seen:{},host:false,myId:"",name:"",online:false};
   var G={players:[],turn:0,started:false,dice:0,log:"",winner:null,phase:"lobby"};
 
-  function rid(n){ var s=""; for(var i=0;i<n;i++) s+=ALPHA[Math.floor(Math.random()*ALPHA.length)]; return s; }
+  function rid(n){ var s=""; for(var i=0;i<n;i++) s+=DIGITS[Math.floor(Math.random()*DIGITS.length)]; return s; }
   function myId(){ var k="arkeed_pid"; var v=sessionStorage.getItem(k); if(!v){ v=rid(10); sessionStorage.setItem(k,v);} return v; }
 
   // ---------- board ----------
@@ -338,7 +338,7 @@
   function createRoom(){
     N.name=($("myName").value||"").trim()||"لاعب";
     N.myId=myId(); N.host=true;
-    var code=rid(6);
+    var code=rid(5);
     N.topic="arkeed-snk-"+code;
     G={players:[{id:N.myId,name:N.name,pos:0}],turn:0,started:false,dice:0,log:"",winner:null,phase:"lobby"};
     connect(N.topic);
@@ -347,8 +347,8 @@
   }
 
   function joinRoom(){
-    var code=($("joinCode").value||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
-    if(code.length<4){ $("setupMsg").textContent="اكتب كود الغرفة صح"; return; }
+    var code=($("joinCode").value||"").trim().replace(/[^0-9]/g,"");
+    if(code.length!==5){ $("setupMsg").textContent="الكود ٥ أرقام"; return; }
     N.name=($("myName").value||"").trim()||"لاعب";
     N.myId=myId(); N.host=false;
     N.topic="arkeed-snk-"+code;
