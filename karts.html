@@ -165,24 +165,27 @@ function latOf(k){const i=k.idx,dx=k.x-P[i].x,dz=k.z-P[i].z;return dx*NR[i].x+dz
 function stepKart(k,dt,ctrl){ // ctrl:{steer,drift}
   const fx=Math.sin(k.h),fz=Math.cos(k.h);
   const off=Math.abs(k.lat)>HW+1.8;
-  let target=off?11:k.maxS||28,acc=off?30:16;
-  if(!k.bot){target=off?11:28}
-  if(k.boost>0){k.boost-=dt;target=Math.max(target,k.bot?33:40);acc=60}
+  let target=off?12:(k.maxS||28);
+  if(!k.bot)target=off?12:28;
+  if(k.boost>0){k.boost-=dt;target=Math.max(target,k.bot?33:40)}
   if(k.stun>0){k.stun-=dt;target=6}
   // drift
   if(!k.bot){
     if(ctrl.drift&&!k.drift&&Math.abs(ctrl.steer)>.3&&k.sp>13){k.drift=Math.sign(ctrl.steer);k.charge=0;buzz(10)}
     if(k.drift){ if(!ctrl.drift||k.sp<8){ if(k.charge>1.4){k.boost=Math.max(k.boost,1.1);SFX.boost()}else if(k.charge>.6){k.boost=Math.max(k.boost,.55);SFX.boost()} k.drift=0;k.charge=0} else k.charge+=dt}
   }
-  k.sp+=(target-k.sp)*Math.min(1,acc*dt/Math.max(1,Math.abs(target-k.sp)))*(target>k.sp?1:.6);
+  const rate=target>k.sp?1.7:4.5;
+  k.sp+=(target-k.sp)*(1-Math.exp(-rate*dt));
   let steer=ctrl.steer;
-  if(k.drift)steer=k.drift*(.7+.5*(ctrl.steer*k.drift))*-1*-1;
-  const rate=(k.drift?2.5:2.15)*Math.min(1,Math.max(.3,k.sp/11))*(k.sp>30?.85:1);
-  k.h-=steer*rate*dt*(k.drift?1:1);
-  const fx2=Math.sin(k.h),fz2=Math.cos(k.h);
-  const grip=k.bot?30:(k.drift?2.6:9);
-  const a=1-Math.exp(-grip*dt);k.vx+=(fx2*k.sp-k.vx)*a;k.vz+=(fz2*k.sp-k.vz)*a;
+  if(k.drift)steer=k.drift*(.85+.15*(ctrl.steer*k.drift));
+  const spN=Math.min(1,k.sp/6),hi=Math.min(1,Math.max(0,k.sp/38));
+  const omega=(k.drift?3.3:3.6)*(0.45+0.55*spN)*(1-0.25*hi);
+  k.h-=steer*omega*dt;
+  const grip=k.drift?12:26;
+  const a=1-Math.exp(-grip*dt);
+  k.vx+=(Math.sin(k.h)*k.sp-k.vx)*a;k.vz+=(Math.cos(k.h)*k.sp-k.vz)*a;
   k.x+=k.vx*dt;k.z+=k.vz*dt;
+  k.steerVis=steer;
   const ev=locate(k);k.lat=latOf(k);
   // walls
   const lim=HW+5.5;if(Math.abs(k.lat)>lim){const i=k.idx,n=NR[i],ov=Math.abs(k.lat)-lim,s=Math.sign(k.lat);k.x-=n.x*ov*s;k.z-=n.z*ov*s;
@@ -238,7 +241,7 @@ function loop(now){requestAnimationFrame(loop);let dt=Math.min(.05,(now-last)/10
   // visuals
   karts.forEach((k,i)=>{k.root.position.set(k.x,0,k.z);
     k.root.rotation.y=k.h;
-    k.g.rotation.z=k.drift?-k.drift*.1:0;k.g.rotation.y=k.drift?-k.drift*.45:0;
+    k.g.rotation.z=(k.steerVis||0)*.09*Math.min(1,k.sp/12)-(k.drift?k.drift*.06:0);k.g.rotation.y=k.drift?-k.drift*.45:0;
     k.g.position.y=Math.sin(performance.now()/60+i)*.015*Math.min(1,k.sp/10);
     k.wheels.forEach((w,j)=>{if(j<2)w.rotation.y=-((i===0?((inp.r?1:0)-(inp.l?1:0)):0))*.4});
     k.flame.visible=k.boost>0;if(k.boost>0)k.flame.scale.set(1,1,.75+Math.random()*.7);
@@ -247,7 +250,7 @@ function loop(now){requestAnimationFrame(loop);let dt=Math.min(.05,(now-last)/10
   });
   sparks.forEach(s=>{if(s.l>0){s.l-=dt;s.vy-=14*dt;s.m.position.x+=s.vx*dt;s.m.position.y=Math.max(.05,s.m.position.y+s.vy*dt);s.m.position.z+=s.vz*dt;if(s.l<=0)s.m.visible=false}});
   // camera
-  camH+=wrapAng(pl.h-camH)*Math.min(1,(pl.drift?2.2:5)*dt);
+  camH+=wrapAng(pl.h-camH)*Math.min(1,(pl.drift?4:9)*dt);
   const bk=7.6+Math.min(2,pl.sp/18),fx=Math.sin(camH),fz=Math.cos(camH);
   const tx=pl.x-fx*bk,tz=pl.z-fz*bk;cam.position.x+=(tx-cam.position.x)*Math.min(1,14*dt);cam.position.z+=(tz-cam.position.z)*Math.min(1,14*dt);cam.position.y=3.8+(pl.boost>0?-.3:0);
   cam.lookAt(pl.x+fx*7,1.2,pl.z+fz*7);
