@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#fff4e0"><title>لعبة الأزواج — أركيد</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0}
+body{min-height:100vh;font-family:"Baloo Bhaijaan 2","Noto Sans Arabic",system-ui,Tahoma,sans-serif;color:#3b2a52;touch-action:manipulation;
+background:radial-gradient(circle at 10% 0,#ffd9e4 0,transparent 35%),radial-gradient(circle at 95% 10%,#d4ecff 0,transparent 35%),#fff7ea}
+.wrap{max-width:520px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px 30px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.brand{font-weight:800;font-size:22px;color:#ff5d8f}
+.back{color:#7a6890;text-decoration:none;font-size:15px;border-bottom:2px solid #e5d3f0}
+h1{margin:4px 0 2px;font-size:28px;font-weight:800}
+.sub{margin:0 0 10px;color:#7a6890;font-size:16px}
+.stats{display:flex;gap:10px;margin-bottom:12px}
+.st{flex:1;background:#fff;border:2px solid #f1dfc6;box-shadow:0 4px 0 #f1dfc6;border-radius:18px;text-align:center;padding:4px 6px;font-size:14px;color:#7a6890}
+.st b{display:block;font-size:24px;color:#3b2a52;line-height:1.2}
+.btn{display:block;width:100%;border:0;font:inherit;font-weight:800;font-size:20px;color:#fff;background:#ff5d8f;border-radius:20px;padding:12px;box-shadow:0 5px 0 #d93d70;margin-top:14px;cursor:pointer}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #d93d70}
+.over{position:fixed;inset:0;background:rgba(255,247,234,.88);display:none;place-items:center;z-index:9}
+.over.on{display:grid}
+.over div{background:#fff;border-radius:28px;padding:22px 26px;text-align:center;box-shadow:0 8px 0 #f1dfc6;border:2px solid #f1dfc6;min-width:240px}
+.over h2{margin:0 0 4px;font-size:30px}
+.over p{margin:0 0 6px;color:#7a6890;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.c{position:relative;aspect-ratio:1;perspective:600px;cursor:pointer}
+.c i{position:absolute;inset:0;border-radius:18px;transition:transform .35s;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:grid;place-items:center}
+.c .f{background:linear-gradient(135deg,#ff8fb1,#ff5d8f);box-shadow:0 5px 0 #d93d70}
+.c .f::after{content:"?";font-size:34px;font-weight:800;color:#fff}
+.c .b{background:#fff;border:3px solid #f1dfc6;box-shadow:0 5px 0 #f1dfc6;transform:rotateY(180deg)}
+.c.on .f{transform:rotateY(180deg)}.c.on .b{transform:rotateY(0)}
+.c.ok .b{background:#e6f9e0;border-color:#3fc060;box-shadow:0 5px 0 #3fc060}
+.c svg{width:62%;height:62%}
+
+</style></head><body><div class="wrap">
+<div class="top"><span class="brand">أركيد</span><a class="back" href="index.html">رجوع للألعاب</a></div>
+<h1>لعبة الأزواج</h1><p class="sub">اقلب كارتين. لو شبه بعض يفضلوا مفتوحين.</p>
+<div class="stats"><div class="st">حركات<b id="mv">0</b></div><div class="st">أزواج<b id="pr">0/8</b></div><div class="st">أحسن<b id="bs">-</b></div></div>
+<div class="grid" id="g"></div><button class="btn" id="nb">لعبة جديدة</button>
+<div class="over" id="ov"><div><h2>برافو!</h2><p id="ot"></p><button class="btn" id="ob">العب تاني</button></div></div>
+
+</div>
+<script>var S=[
+'<circle cx="50" cy="50" r="34" fill="#ff5d8f"/>',
+'<path d="M50 12l11 26 28 3-21 19 6 28-24-14-24 14 6-28L11 41l28-3z" fill="#ffb21f"/>',
+'<path d="M50 86C10 58 14 22 36 22c8 0 12 5 14 9 2-4 6-9 14-9 22 0 26 36-14 64z" fill="#ff6b6b"/>',
+'<path d="M50 10l40 78H10z" fill="#3fc060"/>',
+'<rect x="16" y="16" width="68" height="68" rx="14" fill="#2ea3f2"/>',
+'<path d="M50 8l38 42-38 42L12 50z" fill="#9b6bff"/>',
+'<circle cx="50" cy="50" r="36" fill="none" stroke="#18b8a6" stroke-width="16"/>',
+'<path d="M20 70a30 30 0 0 1 60 0z" fill="#ff9f1c"/><rect x="20" y="70" width="60" height="12" rx="6" fill="#d97a00"/>'];
+var g=document.getElementById("g"),mv=0,pr=0,first=null,lock=false,best=+localStorage.memBest||0;
+function show(){document.getElementById("bs").textContent=best||"-"}
+function init(){
+  var d=[];for(var i=0;i<8;i++){d.push(i,i)}
+  for(var i=d.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=d[i];d[i]=d[j];d[j]=t}
+  g.innerHTML="";mv=0;pr=0;first=null;lock=false;
+  document.getElementById("mv").textContent=0;document.getElementById("pr").textContent="0/8";show();
+  d.forEach(function(v){var c=document.createElement("div");c.className="c";c.dataset.v=v;
+    c.innerHTML='<i class="f"></i><i class="b"><svg viewBox="0 0 100 100">'+S[v]+'</svg></i>';g.appendChild(c)});
+  document.getElementById("ov").classList.remove("on");
+}
+g.addEventListener("pointerdown",function(e){
+  var c=e.target.closest(".c");if(!c||lock||c.classList.contains("on"))return;
+  c.classList.add("on");
+  if(!first){first=c;return}
+  mv++;document.getElementById("mv").textContent=mv;
+  if(first.dataset.v===c.dataset.v){
+    first.classList.add("ok");c.classList.add("ok");first=null;pr++;
+    document.getElementById("pr").textContent=pr+"/8";
+    if(navigator.vibrate)navigator.vibrate(15);
+    if(pr===8){if(!best||mv<best){best=mv;localStorage.memBest=mv}show();
+      document.getElementById("ot").textContent="خلصتها في "+mv+" حركة";
+      setTimeout(function(){document.getElementById("ov").classList.add("on")},500)}
+  }else{lock=true;var a=first;first=null;
+    setTimeout(function(){a.classList.remove("on");c.classList.remove("on");lock=false},750)}
+});
+document.getElementById("nb").onclick=init;document.getElementById("ob").onclick=init;init();
+</script></body></html>
