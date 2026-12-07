@@ -135,6 +135,7 @@
   </div>
 </div>
 
+<script src="room.js"></script>
 <script>
 (function(){
 "use strict";
@@ -161,34 +162,59 @@ function pips(n){var h=document.createElement("div");h.className="half";
 function tileEl(t,cls){var d=document.createElement("div");d.className="tile"+(cls?" "+cls:"");
   d.appendChild(pips(t[0]));d.appendChild(pips(t[1]));return d;}
 
-/* ---------- relay ---------- */
-function send(obj){
-  obj.from=N.myId;
-  return fetch(RELAY+N.topic,{method:"POST",body:JSON.stringify(obj)}).then(function(r){
-    if(!r.ok)throw new Error("send "+r.status); return true;
-  }).catch(function(e){ setNet("مشكلة في الاتصال: "+e.message); });
-}
-function setNet(t){var el=$("netMsg"); if(el) el.textContent=t||"";}
-function connect(topic){
-  N.topic=topic;
-  if(N.es){try{N.es.close();}catch(e){}}
-  N.es=new EventSource(RELAY+topic+"/sse");
-  N.es.onopen=function(){N.online=true;setNet("");};
-  N.es.onerror=function(){N.online=false;setNet("الاتصال اتقطع، بنحاول نرجع…");};
-  N.es.onmessage=function(ev){
-    var env; try{env=JSON.parse(ev.data);}catch(e){return;}
-    if(env.event!=="message"||!env.message)return;
-    if(env.id){if(N.seen[env.id])return;N.seen[env.id]=1;}
-    var m; try{m=JSON.parse(env.message);}catch(e){return;}
-    onMsg(m);
-  };
+/* ---------- shared room layer (room.js) ---------- */
+function send(o){ return Room.send(o); }
+function setNet(t){ var el=$("netMsg"); if(el) el.textContent=t||""; }
+Room.on("net", setNet);
+
+/* ---------- local actions (host applies its own move, guests send it) ---------- */
+function localAction(m){
+  if(!N.host){ send(m); return; }
+  if(m.k==="start"){ if(H.players.length>=2 && H.phase!=="play") hostDeal(); }
+  else if(m.k==="play"){ if(H.phase==="play") hostPlace(H.turn,m.i,m.side); }
+  else if(m.k==="draw"){ if(H.phase==="play") hostDraw(H.turn); }
+  else if(m.k==="pass"){ if(H.phase==="play") hostPass(H.turn); }
 }
 
-/* ---------- host logic ---------- */
+/* ---------- messages from other players ---------- */
+Room.on("state", function(m){ if(N.host) return; pub=m.s; myHandFromState(); render(); });
+Room.on("hand", function(m){ if(N.host) return; if(m.to===Room.myId){ myHand=m.s||[]; render(); } });
+Room.on("join", function(m){
+  if(!N.host) return;
+  var ex=H.players.filter(function(p){return p.id===m.from;})[0];
+  if(!ex){
+    if(H.players.length>=4) return;
+    H.players.push({id:m.from,name:(m.name||"لاعب"),color:COLORS[H.players.length],hand:[]});
+  } else ex.name=m.name||ex.name;
+  hostBroadcast();
+});
+Room.on("sync", function(){ if(N.host) hostBroadcast(); });
+Room.on("start", function(){ if(N.host && H.players.length>=2 && H.phase!=="play") hostDeal(); });
+Room.on("play", function(m){
+  if(!N.host || H.phase!=="play") return;
+  if(H.players[H.turn].id!==m.from) return;
+  hostPlace(H.turn, m.i, m.side);
+});
+Room.on("draw", function(m){
+  if(!N.host || H.phase!=="play") return;
+  if(H.players[H.turn].id!==m.from) return;
+  hostDraw(H.turn);
+});
+Room.on("pass", function(m){
+  if(!N.host || H.phase!=="play") return;
+  if(H.players[H.turn].id!==m.from) return;
+  hostPass(H.turn);
+});
+function myHandFromState(){
+  var me=pub.players.filter(function(p){return p.id===N.myId;})[0];
+  if(!me) return;
+  if(pub.phase!=="play") myHand=[];
+}
+
+/* ---------- host logic (the room owner runs the rules) ---------- */
 function hostDeal(){
   var set=shuffle(fullSet());
   H.players.forEach(function(p){p.hand=[];});
-  var n=H.players.length;
   for(var k=0;k<7;k++) H.players.forEach(function(p){p.hand.push(set.pop());});
   H.boneyard=set;
   H.board=[];H.left=null;H.right=null;H.turn=0;H.passes=0;H.phase="play";H.msg="";H.winner=null;
@@ -244,70 +270,17 @@ function hostPass(pi){
   hostNext();
 }
 function hostPublic(){
-  return {phase:H.phase,players:H.players.map(function(p,i){return {id:p.id,name:p.name,color:p.color,count:p.hand.length};}),
+  return {phase:H.phase,
+    players:H.players.map(function(p){return {id:p.id,name:p.name,color:p.color,count:p.hand.length};}),
     board:H.board,left:H.left,right:H.right,boneyard:H.boneyard.length,turn:H.turn,msg:H.msg,winner:H.winner};
 }
 function hostBroadcast(){
   send({k:"state",s:hostPublic()});
-  H.players.forEach(function(p){
-    send({k:"hand",to:p.id,s:p.hand});
-  });
-  // the host renders from the same public state it just sent
+  H.players.forEach(function(p){ send({k:"hand",to:p.id,s:p.hand}); });
   pub=hostPublic();
   var me=H.players.filter(function(p){return p.id===N.myId;})[0];
   if(me) myHand=me.hand;
   render();
-}
-
-/* ---------- local actions (host applies its own move, guests send it) ---------- */
-function localAction(m){
-  if(!N.host){ send(m); return; }
-  if(m.k==="start"){ if(H.players.length>=2 && H.phase!=="play") hostDeal(); }
-  else if(m.k==="play"){ if(H.phase==="play") hostPlace(H.turn,m.i,m.side); }
-  else if(m.k==="draw"){ if(H.phase==="play") hostDraw(H.turn); }
-  else if(m.k==="pass"){ if(H.phase==="play") hostPass(H.turn); }
-}
-
-/* ---------- messages ---------- */
-function onMsg(m){
-  if(!m||!m.k) return;
-  if(m.from===N.myId) return;
-  if(m.k==="rtc"){ if(m.to===N.myId) onRtc(m); return; }
-  if(m.k==="chat"){ addChat(m.name||"لاعب", m.text||""); return; }
-  if(N.host){
-    if(m.k==="join"){
-      var ex=H.players.filter(function(p){return p.id===m.from;})[0];
-      if(!ex){
-        if(H.players.length>=4){ return; }
-        H.players.push({id:m.from,name:(m.name||"لاعب"),color:COLORS[H.players.length],hand:[]});
-      } else ex.name=m.name||ex.name;
-      hostBroadcast();
-    } else if(m.k==="sync"){
-      hostBroadcast();
-    } else if(m.k==="start"){
-      if(H.players.length>=2 && H.phase!=="play") hostDeal();
-    } else if(m.k==="play"){
-      if(H.phase!=="play") return;
-      if(H.players[H.turn].id!==m.from) return;
-      hostPlace(H.turn, m.i, m.side);
-    } else if(m.k==="draw"){
-      if(H.phase!=="play") return;
-      if(H.players[H.turn].id!==m.from) return;
-      hostDraw(H.turn);
-    } else if(m.k==="pass"){
-      if(H.phase!=="play") return;
-      if(H.players[H.turn].id!==m.from) return;
-      hostPass(H.turn);
-    }
-  } else {
-    if(m.k==="state"){ pub=m.s; myHandFromState(); render(); }
-    else if(m.k==="hand"){ if(m.to===N.myId){ myHand=m.s||[]; render(); } }
-  }
-}
-function myHandFromState(){
-  var me=pub.players.filter(function(p){return p.id===N.myId;})[0];
-  if(!me) return;
-  if(pub.phase!=="play") myHand=[];
 }
 
 /* ---------- render ---------- */
@@ -349,6 +322,7 @@ function render(){
   var cur=pub.players[pub.turn];
   if(cur){ $("turnDot").style.background=cur.color; $("turnName").textContent=(pub.phase==="play")?("دور "+cur.name):""; }
 
+  Room.setPlayers(pub.players.map(function(p){return p.id;}));
   var mi=myIndex(), mine=(pub.phase==="play"&&mi===pub.turn);
   var hand=$("hand"); hand.innerHTML="";
   myHand.forEach(function(t,i){
@@ -396,113 +370,31 @@ function showOver(title,body){
   $("overBtn").onclick=function(){ $("over").classList.add("hidden"); };
 }
 
-/* ---------- chat ---------- */
-var chatOn=true;
-function addChat(name,text){
-  var box=$("chatBox"); if(!box) return;
-  var d=document.createElement("div");
-  d.innerHTML="<b style='color:#e8eefc'>"+esc(name)+"</b>: "+esc(text);
-  box.appendChild(d); box.scrollTop=box.scrollHeight;
-}
-function sendChat(){
-  var v=$("chatInput").value.trim(); if(!v) return;
-  $("chatInput").value="";
-  addChat(N.name+" (انت)", v);
-  send({k:"chat",name:N.name,text:v});
-}
-$("chatSend").onclick=sendChat;
-$("chatInput").addEventListener("keydown",function(e){ if(e.key==="Enter") sendChat(); });
-$("chatToggle").onclick=function(){
-  chatOn=!chatOn;
-  $("chatBox").style.display=chatOn?"block":"none";
-  $("chatInput").parentNode.style.display=chatOn?"flex":"none";
-  $("chatToggle").textContent=chatOn?"اقفل الشات":"افتح الشات";
-};
-
-/* ---------- voice (WebRTC over the same relay) ---------- */
-var pc=null, localStream=null, voiceOn=false;
-function peerId(){ var other=pub.players.filter(function(p){return p.id!==N.myId;})[0]; return other?other.id:null; }
-function rtcSend(to,kind,data){ send({k:"rtc",to:to,kind:kind,data:data}); }
-function newPC(peer){
-  var p=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});
-  p.onicecandidate=function(e){ if(e.candidate) rtcSend(peer,"ice",e.candidate); };
-  p.ontrack=function(e){ var a=$("remoteAudio"); a.srcObject=e.streams[0]; a.play().catch(function(){}); };
-  p.onconnectionstatechange=function(){
-    if(p.connectionState==="connected") setVoiceLabel("صوت: شغال");
-    if(p.connectionState==="failed"||p.connectionState==="disconnected") setVoiceLabel("صوت: فشل الاتصال");
-  };
-  return p;
-}
-function setVoiceLabel(t){ var b=$("voiceBtn"); if(b) b.textContent=t; }
-function startVoice(){
-  if(pub.players.length>2){ showOver("الصوت لاتنين بس","الصوت شغال في غرفة لاعبين. لو عايزين صوت في غرفة ٤، ده شغل تاني."); return; }
-  var peer=peerId(); if(!peer){ return; }
-  setVoiceLabel("صوت: بنجهّز…");
-  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(st){
-    localStream=st;
-    pc=newPC(peer);
-    st.getTracks().forEach(function(tr){ pc.addTrack(tr,st); });
-    return pc.createOffer().then(function(o){ return pc.setLocalDescription(o); }).then(function(){
-      rtcSend(peer,"offer",pc.localDescription);
-    });
-  }).catch(function(e){
-    setVoiceLabel("صوت: مقفول");
-    showOver("الميكروفون مش متاح", "المتصفح رفض إذن الميكروفون. لازم توافق على إذن الميكروفون عشان الصوت يشتغل.");
-  });
-  voiceOn=true;
-}
-function stopVoice(){
-  voiceOn=false;
-  if(pc){ try{pc.close();}catch(e){} pc=null; }
-  if(localStream){ localStream.getTracks().forEach(function(t){t.stop();}); localStream=null; }
-  setVoiceLabel("صوت: مقفول");
-}
-function onRtc(m){
-  var from=m.from;
-  if(m.kind==="offer"){
-    setVoiceLabel("صوت: بيرن…");
-    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(st){
-      localStream=st;
-      pc=newPC(from);
-      st.getTracks().forEach(function(tr){ pc.addTrack(tr,st); });
-      return pc.setRemoteDescription(new RTCSessionDescription(m.data)).then(function(){
-        return pc.createAnswer();
-      }).then(function(a){ return pc.setLocalDescription(a); }).then(function(){
-        rtcSend(from,"answer",pc.localDescription);
-      });
-    }).catch(function(){ setVoiceLabel("صوت: مقفول"); });
-  } else if(m.kind==="answer"){
-    if(pc) pc.setRemoteDescription(new RTCSessionDescription(m.data)).catch(function(){});
-  } else if(m.kind==="ice"){
-    if(pc) pc.addIceCandidate(new RTCIceCandidate(m.data)).catch(function(){});
-  }
-}
-$("voiceBtn").onclick=function(){
-  if(voiceOn){ stopVoice(); } else { startVoice(); }
-};
+/* ---------- chat + voice (shared layer) ---------- */
+Room.mountChat({box:$("chatBox"), input:$("chatInput"), sendBtn:$("chatSend"),
+  toggleBtn:$("chatToggle"), voiceBtn:$("voiceBtn"), audioEl:$("remoteAudio")});
 
 /* ---------- room actions ---------- */
+function emptyPub(players){ return {phase:"lobby",players:players||[],board:[],left:null,right:null,boneyard:0,turn:0,msg:"",winner:null}; }
 $("createBtn").onclick=function(){
-  N.name=($("myName").value||"لاعب").trim().slice(0,12);
-  N.host=true; N.room=rid(5);
+  Room.init({game:"dom", name:($("myName").value||"لاعب")});
+  N.name=Room.name; N.myId=Room.myId; N.host=true;
+  N.room=Room.host();
   H.players=[{id:N.myId,name:N.name,color:COLORS[0],hand:[]}];
   H.phase="lobby";
-  connect("arkeed-dom-"+N.room);
-  pub={phase:"lobby",players:[{id:N.myId,name:N.name,color:COLORS[0],count:0}],board:[],left:null,right:null,boneyard:0,turn:0,msg:"",winner:null};
+  pub=emptyPub([{id:N.myId,name:N.name,color:COLORS[0],count:0}]);
   render();
   setTimeout(function(){ send({k:"sync"}); },300);
 };
 $("joinBtn").onclick=function(){
   var code=($("joinCode").value||"").replace(/\D/g,"");
   if(code.length!==5){ setNet("الكود ٥ أرقام"); return; }
-  N.name=($("myName").value||"لاعب").trim().slice(0,12);
-  N.host=false; N.room=code;
-  connect("arkeed-dom-"+code);
-  pub={phase:"lobby",players:[],board:[],left:null,right:null,boneyard:0,turn:0,msg:"",winner:null};
+  Room.init({game:"dom", name:($("myName").value||"لاعب")});
+  N.name=Room.name; N.myId=Room.myId; N.host=false;
+  N.room=Room.join(code);
+  pub=emptyPub();
   render();
   $("roomCode").textContent=code;
-  setTimeout(function(){ send({k:"join",name:N.name}); },400);
-  setTimeout(function(){ send({k:"sync"}); },1500);
 };
 $("startBtn").onclick=function(){ localAction({k:"start"}); };
 $("drawBtn").onclick=function(){ localAction({k:"draw"}); };
@@ -510,7 +402,7 @@ $("passBtn").onclick=function(){ localAction({k:"pass"}); };
 
 /* ---------- boot ---------- */
 N.myId=myId();
-window.__rtc=function(){return {state:pc?pc.connectionState:null, ice:pc&&pc.iceConnectionState, remote:!!(document.getElementById('remoteAudio')||{}).srcObject, label:(document.getElementById('voiceBtn')||{}).textContent};};
+window.__rtc=function(){return {remote:!!(document.getElementById('remoteAudio')||{}).srcObject, label:(document.getElementById('voiceBtn')||{}).textContent};};
 })();
 </script>
 
