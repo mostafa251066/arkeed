@@ -85,12 +85,12 @@
 
   <div class="tableWrap"><canvas id="cv" aria-label="ترابيزة البلياردو"></canvas></div>
 
-  <div class="msg" id="msg" aria-live="polite">اسحب على الترابيزة عشان تصوّب، بعدين اضرب.</div>
+  <div class="msg" id="msg" aria-live="polite">المس الترابيزة في اتجاه الضربة، اسحب صباعك لورا للقوة، وسيبه عشان تضرب.</div>
 
   <div class="controls">
     <div class="powerBox">
-      <div class="lbl"><span>القوة</span><span id="pwv">60%</span></div>
-      <input type="range" id="power" min="8" max="100" value="60" aria-label="قوة الضربة">
+      <div class="lbl"><span>القوة</span><span id="pwv">80%</span></div>
+      <input type="range" id="power" min="8" max="100" value="80" aria-label="قوة الضربة">
     </div>
     <div class="spin" id="spin" aria-label="اللفة على الكورة"><i id="spinDot"></i><span>لفة</span></div>
     <button class="shoot" id="shoot">اضرب</button>
@@ -99,7 +99,8 @@
   <details>
     <summary>إزاي تلعب</summary>
     <div>
-      اسحب صباعك على الترابيزة: الخط الأصفر بيوريك اتجاه الضربة. حدّد <b>القوة</b> من الشريط، وبعدين دوس <b>اضرب</b>.<br>
+      اسحب على الترابيزة في اتجاه الضربة: الخط الأصفر بيوريك الاتجاه، واسحب صباعك لورا ناحية الكورة البيضا عشان تشحن القوة (الشريط بيتحرك معاك). سيبت صباعك = ضربت.<br>
+      عايز قوة محددة؟ استخدم شريط <b>القوة</b> وزرار <b>اضرب</b> زي الأول.<br>
       الدايرة الصغيرة على الكورة البيضا بتحدد نقطة اللفة (لفة على اليمين أو الشمال بتغيّر مسار الكورة بعد التصادم).<br>
       أول كورة تدخل تحدد مجموعتك: <b>الكور الصحيحة</b> (١–٧) أو <b>المخططة</b> (٩–١٥).<br>
       لو الكورة البيضا دخلت (سكراتش)، أو ضربت كورة غلط الأول، الخصم بياخد الكورة في إيده.<br>
@@ -121,8 +122,8 @@
   "use strict";
   var TW = 100, TH = 200;          // virtual table units (2:1)
   var R = 3.4;                     // ball radius
-  var POT = 5.0;                   // pocket capture radius
-  var MAXSPEED = 170;
+  var POT = 5.8;                   // pocket capture radius (same point as drawn)
+  var MAXSPEED = 220;
 
   var cv = document.getElementById('cv');
   var ctx = cv.getContext('2d');
@@ -134,9 +135,11 @@
   var spinDot = document.getElementById('spinDot');
   var overEl = document.getElementById('over');
 
+  // four corners + the two side pockets, which sit at the middle of the LONG rails
   var POCKETS = [
-    {x:0,y:0},{x:TW/2,y:0},{x:TW,y:0},
-    {x:0,y:TH},{x:TW/2,y:TH},{x:TW,y:TH}
+    {x:0,y:0,corner:true},{x:TW,y:0,corner:true},
+    {x:0,y:TH,corner:true},{x:TW,y:TH,corner:true},
+    {x:0,y:TH/2,corner:false},{x:TW,y:TH/2,corner:false}
   ];
 
   var COLORS = {1:'#f2c500',2:'#1f5fd0',3:'#d92b2b',4:'#6b2fb3',5:'#e07a1f',6:'#1f8a4c',7:'#7d2a2a',8:'#15161a',
@@ -159,6 +162,7 @@
     breakDone:false,
     message:'',
     over:null,
+    drops:[],
     busyAI:false
   };
 
@@ -175,11 +179,11 @@
     // apex at y = TH*0.26, rows go up (towards 0)
     var order = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15];
     var k = 0;
-    var rowH = 2*R*0.866 + 0.06;
+    var rowH = 2*R*0.866 + 0.02;
     for (var row=0; row<5; row++){
       for (var j=0; j<=row; j++){
-        var x = TW*0.5 + (j - row/2) * (2*R + 0.05);
-        var y = TH*0.26 - row*rowH;
+        var x = TW*0.5 + (j - row/2) * (2*R + 0.02) + (Math.random()-0.5)*0.08;
+        var y = TH*0.26 - row*rowH + (Math.random()-0.5)*0.10;
         balls.push({n:order[k++], x:x, y:y, vx:0, vy:0, potted:false});
       }
     }
@@ -193,11 +197,12 @@
     state.groups = {you:null, ai:null};
     state.ballInHand = false;
     state.aim = -Math.PI/2;
-    state.power = 0.6;
+    state.power = 0.8;
     state.spin = {x:0,y:0};
     state.openTable = true;
     state.breakDone = false;
     state.over = null;
+    state.drops = [];
     state.shotBy = 'you';
     state.firstContact = null;
     state.pottedThisShot = [];
@@ -205,7 +210,7 @@
     state.busyAI = false;
     overEl.classList.add('hidden');
     setSpin(0,0);
-    say('اسحب على الترابيزة عشان تصوّب، بعدين اضرب.');
+    say('المس الترابيزة في اتجاه الضربة، اسحب صباعك لورا للقوة، وسيبه عشان تضرب.');
     updateHud();
     layout();
   }
@@ -269,14 +274,20 @@
     ctx.beginPath(); ctx.arc(TW/2, TH*0.26, 0.5, 0, 7); ctx.fill();
     ctx.beginPath(); ctx.arc(TW/2, TH*0.74, 0.5, 0, 7); ctx.fill();
 
-    // pockets
+    // pockets: the drawn mouth and the collision target are the same circle
     POCKETS.forEach(function(p){
+      ctx.save();
       ctx.fillStyle = '#05070c';
-      ctx.beginPath(); ctx.arc(p.x, p.y, POT*1.02, 0, 7); ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.arc(p.x, p.y, POT*1.02, 0, 7); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 0.3;
-      ctx.beginPath(); ctx.arc(p.x, p.y, POT*1.25, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, POT, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, POT, 0, 7); ctx.stroke();
+      // leather rim on the wood side
+      ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 0.7;
+      ctx.beginPath(); ctx.arc(p.x, p.y, POT + 1.1, 0, 7); ctx.stroke();
+      // jaw shadow on the felt
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, POT + 0.55, 0, 7); ctx.stroke();
+      ctx.restore();
     });
 
     // aim guide
@@ -287,6 +298,17 @@
 
     // balls
     state.balls.forEach(function(b){ if (!b.potted) drawBall(b); });
+
+    // balls dropping into pockets
+    if (state.drops && state.drops.length){
+      state.drops.forEach(function(d){
+        var k = Math.min(1, d.t/0.30);
+        ctx.save();
+        ctx.globalAlpha = 1 - k*0.9;
+        drawBallAt(d.x, d.y, d.isCue ? 0 : d.n, R*(1 - k*0.55), d.isCue);
+        ctx.restore();
+      });
+    }
 
     // cue stick while aiming
     if (cue && !cue.potted && state.phase==='aim' && state.turn==='you') drawCue(cue);
@@ -305,10 +327,16 @@
   }
 
   function drawBall(b){
-    var col = b.isCue ? '#f7f5ee' : COLORS[b.n];
-    var isStripe = b.n > 8;
+    drawBallAt(b.x, b.y, b.n, R, b.isCue);
+  }
+
+  function drawBallAt(bx, by, num, rad, isCue){
+    var col = isCue ? '#f7f5ee' : COLORS[num];
+    var isStripe = num > 8;
+    var R0 = R;
     ctx.save();
-    ctx.translate(b.x, b.y);
+    ctx.translate(bx, by);
+    R = rad;
     // shadow
     ctx.fillStyle = 'rgba(0,0,0,.35)';
     ctx.beginPath(); ctx.ellipse(0.35, 0.5, R*1.02, R*0.95, 0, 0, 7); ctx.fill();
@@ -324,7 +352,7 @@
     if (isStripe){
       ctx.save();
       ctx.beginPath(); ctx.arc(0,0,R,0,7); ctx.clip();
-      ctx.fillStyle = COLORS[b.n];
+      ctx.fillStyle = col;
       ctx.fillRect(-R, -R*0.52, R*2, R*1.04);
       var sg = ctx.createLinearGradient(0,-R*0.5,0,R*0.5);
       sg.addColorStop(0,'rgba(255,255,255,.45)'); sg.addColorStop(.5,'rgba(255,255,255,0)'); sg.addColorStop(1,'rgba(0,0,0,.25)');
@@ -332,13 +360,13 @@
       ctx.restore();
     }
     // number
-    if (!b.isCue){
+    if (!isCue){
       ctx.fillStyle = '#fbfbf7';
       ctx.beginPath(); ctx.arc(0,0,R*0.52,0,7); ctx.fill();
       ctx.fillStyle = '#12141c';
       ctx.font = '700 ' + (R*0.74) + 'px "Segoe UI",Tahoma,sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(b.n), 0, R*0.04);
+      ctx.fillText(String(num), 0, R*0.04);
     }
     // gloss
     ctx.fillStyle = 'rgba(255,255,255,.5)';
@@ -346,6 +374,7 @@
     ctx.strokeStyle = 'rgba(0,0,0,.30)'; ctx.lineWidth = 0.18;
     ctx.beginPath(); ctx.arc(0,0,R,0,7); ctx.stroke();
     ctx.restore();
+    R = R0;
   }
 
   function lighten(hex, amt){
@@ -386,25 +415,17 @@
     var ang = state.aim;
     var hit = raycast(cue, ang);
     var t = Math.min(hit.t, 400);
-    var gx = cue.x + Math.cos(ang)*t, gy = cue.y + Math.sin(ang)*t;
+    var guideLen = t*0.55;
+    var gx = cue.x + Math.cos(ang)*guideLen, gy = cue.y + Math.sin(ang)*guideLen;
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,204,77,.85)';
+    ctx.strokeStyle = 'rgba(255,204,77,.80)';
     ctx.lineWidth = 0.42;
     ctx.setLineDash([1.8,1.6]);
     ctx.beginPath(); ctx.moveTo(cue.x + Math.cos(ang)*(R+0.2), cue.y + Math.sin(ang)*(R+0.2));
     ctx.lineTo(gx, gy); ctx.stroke();
     ctx.setLineDash([]);
-    // ghost ball at contact
-    ctx.strokeStyle = 'rgba(255,255,255,.75)';
-    ctx.lineWidth = 0.3;
-    ctx.beginPath(); ctx.arc(gx, gy, R, 0, 7); ctx.stroke();
-    if (hit.ball){
-      var u = unit({x:gx,y:gy}, hit.ball);
-      ctx.strokeStyle = 'rgba(76,201,240,.75)';
-      ctx.lineWidth = 0.42;
-      ctx.beginPath(); ctx.moveTo(hit.ball.x, hit.ball.y);
-      ctx.lineTo(hit.ball.x + u.x*10, hit.ball.y + u.y*10); ctx.stroke();
-    }
+    ctx.fillStyle = 'rgba(255,255,255,.6)';
+    ctx.beginPath(); ctx.arc(gx, gy, 0.55, 0, 7); ctx.fill();
     ctx.restore();
   }
 
@@ -438,6 +459,16 @@
 
   var dragging = false;
   var placeOk = false;
+  var dragStartDist = 0;
+  var aimLocked = false;
+  var pullMoved = 0;
+
+  function setPowerUI(p){
+    state.power = Math.max(0, Math.min(1, p));
+    var pct = Math.round(state.power*100);
+    powerEl.value = pct;
+    pwvEl.textContent = pct + '%';
+  }
 
   cv.addEventListener('pointerdown', function(e){
     e.preventDefault();
@@ -450,8 +481,15 @@
       return;
     }
     if (state.phase !== 'aim' || state.turn !== 'you') return;
+    var cue = cueBall();
+    if (!cue) return;
     dragging = true;
+    aimLocked = false;
+    pullMoved = 0;
+    dragStartDist = Math.hypot(p.x-cue.x, p.y-cue.y);
     aimAt(p);
+    setPowerUI(0);
+    draw();
   });
 
   cv.addEventListener('pointermove', function(e){
@@ -460,10 +498,19 @@
     var p = toTable(e.clientX, e.clientY);
     if (state.phase === 'placing'){ tryPlaceCue(p); return; }
     if (state.phase !== 'aim' || state.turn !== 'you') return;
-    aimAt(p);
+    var cue = cueBall();
+    if (!cue) return;
+    var d = Math.hypot(p.x-cue.x, p.y-cue.y);
+    pullMoved = Math.max(pullMoved, Math.max(0, dragStartDist - d));
+    if (!aimLocked) aimAt(p);
+    var pull = Math.max(0, dragStartDist - d);
+    setPowerUI(pull / (TH*0.30));
+    if (state.power > 0.12) aimLocked = true;
+    draw();
   });
 
   cv.addEventListener('pointerup', function(e){
+    var wasDragging = dragging;
     dragging = false;
     try { cv.releasePointerCapture(e.pointerId); } catch(_){}
     if (state.phase === 'placing' && state.turn === 'you' && placeOk){
@@ -473,6 +520,16 @@
       say('تمام. صوّب واضرب.');
       updateHud();
       draw();
+      return;
+    }
+    if (wasDragging && state.phase === 'aim' && state.turn === 'you'){
+      if (state.power > 0.07 && pullMoved > 3){
+        shoot();
+      } else {
+        setPowerUI(parseInt(powerEl.value,10)/100);
+        say('اسحب صباعك لورا ناحية الكورة البيضا عشان تشحن الضربة، وسيبه عشان تضرب.');
+        draw();
+      }
     }
   });
   cv.addEventListener('pointercancel', function(){ dragging = false; });
@@ -537,7 +594,9 @@
     var cue = cueBall();
     if (!cue || cue.potted) return;
     if (state.phase !== 'aim') return;
-    var speed = 26 + state.power * (MAXSPEED - 26);
+    var p = Math.pow(state.power, 1.22);
+    var speed = 30 + p * (MAXSPEED - 30);
+    if (!state.breakDone) speed *= 1.5;
     cue.vx = Math.cos(state.aim) * speed;
     cue.vy = Math.sin(state.aim) * speed;
     state.phase = 'rolling';
@@ -588,9 +647,19 @@
       // pockets
       if (sp > 2){
         for (j=0;j<POCKETS.length;j++){
-          var p = POCKETS[j];
-          var d = Math.hypot(b.x-p.x, b.y-p.y);
+          var pk = POCKETS[j];
+          var d = Math.hypot(b.x-pk.x, b.y-pk.y);
           if (d < POT){
+            var ux = (pk.x-b.x)/d, uy = (pk.y-b.y)/d;
+            var square = ux*(b.vx/sp) + uy*(b.vy/sp);
+            if (sp > 118 && square < 0.82){
+              // jaws: a fast ball that is not entering square rattles back out
+              b.vx = -b.vx*0.48 + ux*sp*0.14;
+              b.vy = -b.vy*0.48 + uy*sp*0.14;
+              b.x -= ux*0.9; b.y -= uy*0.9;
+              rattleSound();
+              break;
+            }
             potBall(b);
             break;
           }
@@ -619,7 +688,7 @@
         var rvx = c.vx - a.vx, rvy = c.vy - a.vy;
         var vn = rvx*nx + rvy*ny;
         if (vn > 0) continue;
-        var e = 0.96;
+        var e = 0.97 + Math.random()*0.02;
         var jimp = -(1+e)*vn/2;
         a.vx -= jimp*nx; a.vy -= jimp*ny;
         c.vx += jimp*nx; c.vy += jimp*ny;
@@ -649,6 +718,11 @@
   }
 
   var lastWall = 0;
+  var lastWall = 0;
+  function rattleSound(){
+    var now = Date.now();
+    if (now - lastWall > 70){ lastWall = now; beep(210, 0.09, 0.05, 'square'); }
+  }
   function wallSound(){
     var now = Date.now();
     if (now - lastWall > 90){ lastWall = now; beep(150, 0.05, 0.04, 'sine'); }
@@ -658,6 +732,7 @@
     b.potted = true; b.vx = 0; b.vy = 0;
     if (b.isCue){ state.cuePotted = true; }
     else state.pottedThisShot.push(b.n);
+    state.drops.push({x:b.x, y:b.y, n:b.n, isCue:!!b.isCue, t:0});
     beep(520, 0.12, 0.07, 'sine');
   }
 
@@ -831,7 +906,7 @@
         // cut angle
         var toGhost = unit(cue, {x:gx,y:gy});
         var cosCut = toGhost.x*u.x + toGhost.y*u.y;
-        if (cosCut < 0.2) return;
+        if (cosCut < 0.26) return;
         if (!pathClear(cue, {x:gx,y:gy}, [t])) return;
         if (!pathClear(t, p, [cue])) return;
         var d1 = Math.hypot(gx-cue.x, gy-cue.y), d2 = Math.hypot(p.x-t.x, p.y-t.y);
@@ -852,9 +927,9 @@
       best = {angle: ang, d: near.d, score:0};
     }
 
-    var noise = (Math.random()-0.5) * 0.007;
+    var noise = (Math.random()-0.5) * 0.0045;
     state.aim = best.angle + noise;
-    state.power = Math.min(0.92, Math.max(0.35, 0.4 + best.d/230));
+    state.power = Math.min(0.94, Math.max(0.38, 0.42 + best.d/250));
     powerEl.value = Math.round(state.power*100);
     pwvEl.textContent = powerEl.value + '%';
     setSpin(0, 0);
@@ -907,6 +982,11 @@
         state.balls.forEach(function(b){ b.vx = 0; b.vy = 0; });
         endShot();
       }
+      draw();
+    }
+    if (state.drops.length){
+      state.drops.forEach(function(d){ d.t += dt; });
+      state.drops = state.drops.filter(function(d){ return d.t < 0.32; });
       draw();
     }
     requestAnimationFrame(frame);
