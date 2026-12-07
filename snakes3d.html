@@ -64,7 +64,7 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#080a11');
-scene.fog = new THREE.Fog('#080a11', 26, 52);
+scene.fog = null;   // top-down camera sits far away; fog would black it out
 
 const camera = new THREE.PerspectiveCamera(38, W/H, 0.1, 200);
 
@@ -419,17 +419,19 @@ const dieHitEl=document.getElementById('dieHit'); if(dieHitEl) dieHitEl.addEvent
 });
 
 /* camera: FIXED in play */
-function fitDistance(){
-  const vFov=camera.fov*Math.PI/180;
-  const half=6.3;
-  const dV=half/Math.tan(vFov/2);
-  const dH=half/(Math.tan(vFov/2)*camera.aspect);
-  return Math.max(dV,dH);
-}
 function cameraAt(){
-  const el=44*Math.PI/180, d=fitDistance()*1.06;
-  camera.position.set(0,Math.sin(el)*d,Math.cos(el)*d);
-  camera.lookAt(0,0.55,0);
+  // straight top-down, whole board, flat as a table seen from above
+  camera.fov=15;
+  camera.updateProjectionMatrix();
+  camera.up.set(0,0,-1);
+  const t=Math.tan(camera.fov*Math.PI/360);
+  const halfX=5.75;            // board width + a little margin
+  const halfZ=6.7;            // board + the start pads at the near edge
+  const dV=halfZ/t;
+  const dH=halfX/(t*camera.aspect);
+  const d=Math.max(dV,dH)*1.01;
+  camera.position.set(0,d,0);
+  camera.lookAt(0,0,0);
 }
 function frame(t){ placeAllPawns(); renderer.render(scene,camera); }
 
@@ -466,6 +468,7 @@ window.__ready=true;
 window.addEventListener('resize',()=>{
   camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth,window.innerHeight);
+  cameraAt();
   if(FIXED_T!==null) frame(FIXED_T);
 });
 </script>
