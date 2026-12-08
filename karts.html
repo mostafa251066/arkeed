@@ -35,6 +35,13 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
   font:inherit;font-size:12.5px;font-weight:700;box-shadow:0 2px 0 #e6ded1;display:grid;place-items:center;text-decoration:none}
 .icobtn:active{transform:translateY(2px);box-shadow:0 0 0 #e6ded1}
 .sub{font-size:12px;color:#8b7ba3;text-align:center;margin:0 14px 4px;line-height:1.4;flex:none}
+#trkPop{position:fixed;inset:0;background:rgba(48,34,72,.42);display:none;place-items:center;z-index:40}
+#trkPop.on{display:grid}
+#trkPop .box{background:#fff;border-radius:18px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:92vw;box-shadow:0 10px 30px rgba(60,40,90,.25)}
+.tchip{border:0;font:inherit;font-weight:800;font-size:12px;padding:5px 12px;border-radius:99px;background:#f4eefb;color:#6b5a85;cursor:pointer}
+.tchip.on{background:#ff5d8f;color:#fff}
+.tchip.soon{opacity:.55}
+@media (max-height:240px){.tchip{font-size:11px;padding:3px 10px}#trkPop .box{padding:8px 10px;gap:5px}}
 #rail{display:flex;gap:9px;overflow-x:auto;overflow-y:hidden;padding:4px 12px 8px;scroll-snap-type:x mandatory;
   -webkit-overflow-scrolling:touch;scrollbar-width:none;flex:1;min-height:0;align-items:stretch;touch-action:pan-x;direction:rtl}
 #rail::-webkit-scrollbar{display:none}
@@ -218,6 +225,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
   <div class="topbar">
     <a class="icobtn" href="index.html">رجوع</a>
     <h1>اختار عربيتك</h1>
+    <button class="icobtn" id="trkBtn">الجيزة</button>
     <button class="icobtn" id="qbtn">جرافيك</button>
   </div>
   <p class="sub">كل عربية ليها قوة مختلفة — السرعة والتسريع والتحكم والوزن بيتغيّروا فعلاً في السواقة.</p>
@@ -230,6 +238,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
     <button class="go" id="startBtn">يلا نجرّب</button>
   </div>
 </div>
+<div id="trkPop"><div class="box" id="trkBox"></div></div>
 <div id="hud">
   <div class="hudtop">
     <div class="hudcol">
@@ -2147,7 +2156,31 @@ function buildPicker(){
   });
   $('pkName').textContent=CHARS[selected].n;
   $('pkTag').textContent=CHARS[selected].note;
-  $('muteBtn').addEventListener('click',(e)=>{ e.preventDefault(); e.stopPropagation(); setMuted(!muted); });
+  
+
+// ---------- اختيار المضمار ----------
+const TRACKS=[['giza','الجيزة',1],['alex','الإسكندرية',0],['luxor','الأقصر',0],['portsaid','بورسعيد',0],['dahab','دهب',0],['sharm','شرم الشيخ',0]];
+const curTrack=(new URLSearchParams(location.search).get('track')||'giza');
+(function buildTracks(){
+  const box=$('trkBox'), pop=$('trkPop'), btn=$('trkBtn'); if(!box) return;
+  const curName=(TRACKS.filter(function(t){return t[0]===curTrack})[0]||TRACKS[0])[1];
+  if(btn) btn.textContent=curName;
+  TRACKS.forEach(function(t){
+    const b=document.createElement('button');
+    b.className='tchip'+(t[0]===curTrack?' on':'')+(t[2]?'':' soon');
+    b.textContent=t[1]+(t[2]?'':' · قريباً'); b.dataset.t=t[0];
+    b.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation();
+      if(t[0]===curTrack){ pop.classList.remove('on'); return; }
+      if(!t[2]){ toast('مضمار '+t[1]+' لسه بيتبني'); return; }
+      try{ localStorage.setItem('ark_track',t[0]); }catch(x){}
+      location.search='?track='+t[0];
+    });
+    box.appendChild(b);
+  });
+  if(btn) btn.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); pop.classList.add('on'); });
+  if(pop) pop.addEventListener('click',function(e){ if(e.target===pop) pop.classList.remove('on'); });
+})();
+$('muteBtn').addEventListener('click',(e)=>{ e.preventDefault(); e.stopPropagation(); setMuted(!muted); });
 setMuted(muted);
 $('startBtn').addEventListener('click',()=>{ audioInit(); goLandscape(); startRace(selected); });
   $('againBtn').addEventListener('click',()=>{ $('res').classList.remove('on'); startRace(selected); });
