@@ -85,7 +85,7 @@
 
   <div class="tableWrap"><canvas id="cv" aria-label="ترابيزة البلياردو"></canvas></div>
 
-  <div class="msg" id="msg" aria-live="polite">المس الترابيزة في اتجاه الضربة، اسحب صباعك لورا للقوة، وسيبه عشان تضرب.</div>
+  <div class="msg" id="msg" aria-live="polite">المس ورا الكورة البيضا ولفّ صباعك: الخط بيتحرك معاك، واسحب لورا للقوة، وسيب عشان تضرب.</div>
 
   <div class="controls">
     <div class="powerBox">
@@ -99,7 +99,7 @@
   <details>
     <summary>إزاي تلعب</summary>
     <div>
-      اسحب على الترابيزة في اتجاه الضربة: الخط الأصفر بيوريك الاتجاه، واسحب صباعك لورا ناحية الكورة البيضا عشان تشحن القوة (الشريط بيتحرك معاك). سيبت صباعك = ضربت.<br>
+      اسحب من ورا الكورة البيضا: صباعك بيمسك العصاية، ولفّ حوالين الكورة والخط الأصفر بيتحرك معاك على طول. اسحب صباعك لورا (بعيد عن الكورة) عشان تشحن القوة، وسيبه عشان تضرب.<br>
       عايز قوة محددة؟ استخدم شريط <b>القوة</b> وزرار <b>اضرب</b> زي الأول.<br>
       الدايرة الصغيرة على الكورة البيضا بتحدد نقطة اللفة (لفة على اليمين أو الشمال بتغيّر مسار الكورة بعد التصادم).<br>
       أول كورة تدخل تحدد مجموعتك: <b>الكور الصحيحة</b> (١–٧) أو <b>المخططة</b> (٩–١٥).<br>
@@ -210,7 +210,7 @@
     state.busyAI = false;
     overEl.classList.add('hidden');
     setSpin(0,0);
-    say('المس الترابيزة في اتجاه الضربة، اسحب صباعك لورا للقوة، وسيبه عشان تضرب.');
+    say('المس ورا الكورة البيضا ولفّ صباعك: الخط بيتحرك معاك، واسحب لورا للقوة، وسيب عشان تضرب.');
     updateHud();
     layout();
   }
@@ -431,7 +431,7 @@
 
   function drawCue(cue){
     var ang = state.aim;
-    var back = R + 1.2 + state.power*6;
+    var back = R + 1.2 + state.power*12;
     var len = 46;
     var x1 = cue.x - Math.cos(ang)*back, y1 = cue.y - Math.sin(ang)*back;
     var x2 = cue.x - Math.cos(ang)*(back+len), y2 = cue.y - Math.sin(ang)*(back+len);
@@ -484,7 +484,6 @@
     var cue = cueBall();
     if (!cue) return;
     dragging = true;
-    aimLocked = false;
     pullMoved = 0;
     dragStartDist = Math.hypot(p.x-cue.x, p.y-cue.y);
     aimAt(p);
@@ -501,11 +500,10 @@
     var cue = cueBall();
     if (!cue) return;
     var d = Math.hypot(p.x-cue.x, p.y-cue.y);
-    pullMoved = Math.max(pullMoved, Math.max(0, dragStartDist - d));
-    if (!aimLocked) aimAt(p);
-    var pull = Math.max(0, dragStartDist - d);
-    setPowerUI(pull / (TH*0.30));
-    if (state.power > 0.12) aimLocked = true;
+    aimAt(p);
+    var pull = Math.max(0, d - dragStartDist);
+    pullMoved = Math.max(pullMoved, pull);
+    setPowerUI(pull / (TH*0.20));
     draw();
   });
 
@@ -527,7 +525,7 @@
         shoot();
       } else {
         setPowerUI(parseInt(powerEl.value,10)/100);
-        say('اسحب صباعك لورا ناحية الكورة البيضا عشان تشحن الضربة، وسيبه عشان تضرب.');
+        say('اسحب صباعك لورا (بعيد عن الكورة) عشان تشحن الضربة، وسيبه عشان تضرب.');
         draw();
       }
     }
@@ -537,7 +535,8 @@
   function aimAt(p){
     var cue = cueBall();
     if (!cue || cue.potted) return;
-    var dx = p.x - cue.x, dy = p.y - cue.y;
+    // the thumb grabs the cue behind the white ball: the shot goes away from the thumb
+    var dx = cue.x - p.x, dy = cue.y - p.y;
     if (Math.sqrt(dx*dx+dy*dy) < 1.5) return;
     state.aim = Math.atan2(dy, dx);
     draw();
