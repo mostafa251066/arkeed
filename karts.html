@@ -40,14 +40,15 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
 #rail::-webkit-scrollbar{display:none}
 .card{flex:none;width:124px;max-height:100%;overflow:hidden;scroll-snap-align:center;background:#fff;border-radius:16px;padding:5px 5px 7px;
   box-shadow:0 2px 0 #ece3d6,0 6px 16px rgba(59,42,82,.07);border:2.5px solid #fff;
-  transition:transform .15s ease,border-color .15s ease;cursor:pointer;display:flex;flex-direction:column}
+  transition:transform .15s ease,border-color .15s ease;cursor:pointer;
+  display:grid;grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:'ph' 'nm' 'st';row-gap:0}
 .card.sel{border-color:#ff5d8f;transform:translateY(-3px);box-shadow:0 2px 0 #f5c9d6,0 10px 22px rgba(255,93,143,.2)}
-.card .ph{border-radius:11px;overflow:hidden;background:#f2efe8;aspect-ratio:1.45;flex:0 1 auto;min-height:0}
+.card .ph{grid-area:ph;border-radius:11px;overflow:hidden;background:#f2efe8;min-height:0;max-height:96px}
 .card .ph img{width:100%;height:100%;object-fit:cover;display:block}
-.card .nm{display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin:4px 2px 3px}
+.card .nm{grid-area:nm;display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin:4px 2px 3px}
 .card .nm b{font-size:14px;font-weight:800}
 .card .nm span{font-size:8.5px;color:#a294b6;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stats{display:grid;gap:2px;margin:0 1px}
+.stats{grid-area:st;display:grid;gap:2px;margin:0 1px}
 .st{display:grid;grid-template-columns:26px 1fr;align-items:center;gap:4px;font-size:8.5px;color:#8b7ba3;font-weight:700}
 .st .track{height:4.5px;border-radius:99px;background:#efe9df;overflow:hidden;direction:rtl}
 .st .track i{display:block;height:100%;border-radius:99px;background:#2ea3f2;transition:width .25s ease}
@@ -168,7 +169,33 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
   .card .nm span{display:none}
   #picked .hintline{display:none}
 }
-</style>
+.card .st{flex:none}
+@media (max-height:470px){
+  .sub{display:none}
+  .topbar{padding-top:calc(3px + env(safe-area-inset-top));padding-bottom:0}
+  .topbar h1{font-size:15px}
+  .icobtn{height:28px;font-size:11.5px}
+  #rail{padding:2px 10px 4px;gap:7px}
+  .card{width:112px;padding:4px 4px 5px;border-radius:13px}
+  .card .ph{max-height:62px;border-radius:9px}
+  .card .nm{margin:3px 1px 2px}
+  .card .nm b{font-size:12.5px}
+  .card .nm span{display:none}
+  .st{grid-template-columns:20px 1fr;font-size:7.5px;gap:3px}
+  .st .track{height:3.5px}
+  #picked{padding:5px 10px calc(5px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0}
+  #picked .row b{font-size:14px}
+  #picked .row em{font-size:10.5px}
+  #picked .hintline{display:none}
+  .go{padding:8px 18px;font-size:14px;border-radius:12px}
+}
+@media (max-height:330px){
+  .card .ph{max-height:44px}
+  .card{width:104px}
+  .st{font-size:7px}
+  #picked .row b{font-size:13px}
+  .go{padding:7px 14px;font-size:13px}
+}</style>
 </head>
 <body>
 <canvas id="gl"></canvas>
