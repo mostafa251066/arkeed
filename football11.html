@@ -626,8 +626,12 @@ function bestPass(p,aimx,aimz){
       if(segDist(o.x,o.z,p.x,p.z,t.x,t.z)<1.7&&(o.x-p.x)*dx+(o.z-p.z)*dz>0)block++;
     }
     let align=0;
-    if(aimx||aimz){const an=Math.hypot(aimx,aimz)||1;align=((dx*aimx+dz*aimz)/an)/d}
-    const score=fwd*1.6+align*2.0+Math.min(d,30)*.04-block*2.2-(t.role==='GK'?3:0);
+    if(aimx||aimz){
+      const an=Math.hypot(aimx,aimz)||1;
+      align=((dx*aimx+dz*aimz)/an)/d;
+      if(align<.34)continue;            // only teammates roughly where he is pointing
+    }
+    const score=fwd*1.6+align*(aimx||aimz?4.2:2.0)+Math.min(d,30)*.04-block*2.2-(t.role==='GK'?3:0);
     if(score>bs){bs=score;best=t}
   }
   return bs>-1.2?best:null;
@@ -649,14 +653,15 @@ function shootBall(p,power,aimx,aimz,ai){
     const far=gk?(gk.z>0?-POST*.8:POST*.8):(p.z>0?-POST*.55:POST*.55);
     gz=clamp(far*.7+p.z*.3,-POST*.86,POST*.86);
   }
-  else{gz=gk?(gk.z>0?-POST*.74:POST*.74):0;gz=clamp(gz,-POST*.8,POST*.8)}
+  else{gz=gk?(gk.z>0?-POST*.78:POST*.78):(p.z>0?-POST*.6:POST*.6);gz=clamp(gz,-POST*.88,POST*.88)}
   let dx=aimx,dz=aimz;
   const ax=gx-p.x, az=gz-p.z, an=Math.hypot(ax,az)||1;
   if(!dx&&!dz){dx=ax;dz=az}
   else{const dn=Math.hypot(dx,dz)||1;dx=dx/dn*.72+ax/an*.28;dz=dz/dn*.72+az/an*.28}
-  const err=(ai?.088:.065)+.035*(1-power);
+  const err=ai?.088+.035*(1-power):.04+.022*(1-power);   // his shot is the tight, hard one; AI keeps the old balance
   dx+=rnd(-err,err);dz+=rnd(-err,err);
-  kick(p,dx,dz,13+21*Math.pow(power,.9), power>.5?1.8+3.0*power:.7+.8*power);
+  const pw=ai?13+21*Math.pow(power,.9):17+26*Math.pow(power,.82);
+  kick(p,dx,dz,pw, power>.5?2.0+3.4*power:.8+.9*power);
 }
 
 /* ================= AI ================= */
@@ -682,17 +687,17 @@ function formationTarget(p,hasBall){
 function gkAI(p,dt){
   const ownX=-p.dir*HL;
   const lineX=ownX+p.dir*.9;
-  let tx=lineX, tz=clamp(ball.z*.55,-POST+.4,POST-.4);
-  if(p.kickSeen!==ball.lastKick){p.kickSeen=ball.lastKick;p.react=.17}
+  let tx=lineX, tz=clamp(ball.z*.8,-POST-.8,POST+.8);
+  if(p.kickSeen!==ball.lastKick){p.kickSeen=ball.lastKick;p.react=.1}
   if(p.react>0)p.react-=dt;
   if(!ball.owner){
     const sp=Math.hypot(ball.vx,ball.vz);
     if(p.react<=0&&sp>3&&(ball.vx*p.dir)<0&&Math.abs(ball.vx)>.5){
       const tt=(ownX-ball.x)/ball.vx;
-      if(tt>0&&tt<1.6){
-        tz=clamp(ball.z+ball.vz*tt,-POST-.1,POST+.1);
+      if(tt>0&&tt<2.1){
+        tz=clamp(ball.z+ball.vz*tt,-POST-.35,POST+.35);
         const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz)||1;
-        const dive=Math.min(7.3,d/Math.max(.1,tt));
+        const dive=Math.min(9.4,d/Math.max(.1,tt));
         p.vx+=(dx/d*dive-p.vx)*Math.min(1,dt*22);
         p.vz+=(dz/d*dive-p.vz)*Math.min(1,dt*22);
         p.dive=Math.min(1,(p.dive||0)+dt*6);
@@ -700,7 +705,11 @@ function gkAI(p,dt){
       }
     }
     const near=Math.hypot(ball.x-ownX,ball.z);
-    if(near<9&&ball.y<1.6){tx=clamp(ball.x,ownX,ownX+p.dir*5);tz=clamp(ball.z,-POST-1,POST+1)}
+    if(near<16&&ball.y<1.9){
+      const out=clamp(16-near,0,7);
+      tx=clamp(ball.x,ownX,ownX+p.dir*(3+out));
+      tz=clamp(ball.z,-POST-1.6,POST+1.6);
+    }
   }
   p.dive=Math.max(0,(p.dive||0)-dt*4);
   steer(p,tx,tz,dt,RUN*1.25,18);
@@ -1024,11 +1033,11 @@ function humanUpdate(dt){
 }
 function tryShoot(power,wx,wz){
   const p=human;if(!p||phase!=='play')return;
+  if(input.mag<=.22){wx=0;wz=0}          // no stick deflection: shoot at the corner, not at his facing
   if(ball.owner===p){
     const n=Math.hypot(wx||0,wz||0);
     if(n>.15)shootBall(p,power,wx,wz,false);
-    else if(p.aimx!==undefined)shootBall(p,power,p.aimx,p.aimz,false);
-    else shootBall(p,power,0,0,false);
+    else shootBall(p,power,0,0,false);   // no stick: strike it at the far corner of the goal he faces
   }else{
     const dx=ball.x-p.x,dz=ball.z-p.z,d=Math.hypot(dx,dz)||1;
     p.vx+=dx/d*7.5;p.vz+=dz/d*7.5;p.kickCool=.05;
@@ -1036,9 +1045,12 @@ function tryShoot(power,wx,wz){
 }
 function tryPass(wx,wz,firm){
   const p=human;if(!p||phase!=='play')return;
-  if(ball.owner!==p)return;
-  const t=bestPass(p,wx,wz);
-  if(t)passTo(p,t,firm);else shootBall(p,.32,wx||0,wz||0,false);
+  if(ball.owner!==p){switchToNearestToBall();return}
+  const dirOn=input.mag>.22;
+  const t=bestPass(p,dirOn?wx:0,dirOn?wz:0);
+  if(t){passTo(p,t,firm);return}
+  if(dirOn){STAT.ps++;kick(p,wx,wz,clamp(15+firm*4,11,24),.55);return}
+  shootBall(p,.32,0,0,false);
 }
 function tryThrough(wx,wz){
   const p=human;if(!p||phase!=='play'||ball.owner!==p)return;
@@ -1091,6 +1103,20 @@ function manualSwitch(){
   if(!inPlay())return;
   const [best]=nearestMateToBall(human);
   if(best){human=best;switchCool=.6}
+}
+function switchToNearestToBall(){
+  if(!inPlay())return;
+  const list=[];
+  for(const p of players){
+    if(p.team!==0||p.role==='GK')continue;
+    list.push([p,Math.hypot(p.x-ball.x,p.z-ball.z)]);
+  }
+  if(!list.length)return;
+  list.sort((a,b)=>a[1]-b[1]);
+  let pick=list[0][0];
+  if(pick===human&&list.length>1)pick=list[1][0];
+  human=pick;switchCool=.45;
+
 }
 
 /* ================= match flow ================= */
