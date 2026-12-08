@@ -368,14 +368,15 @@ const _ch=(c,i)=>(c>>(16-8*i))&255;
 const _lum=c=>(_ch(c,0)*.299+_ch(c,1)*.587+_ch(c,2)*.114)/255;
 const _shade=(c,f)=>((Math.min(255,Math.round(_ch(c,0)*f))<<16)|(Math.min(255,Math.round(_ch(c,1)*f))<<8)|Math.min(255,Math.round(_ch(c,2)*f)));
 function clubKit(club,isGK){
-  if(isGK)return {shirt:club.gk,shorts:0x24304d,socks:club.gk,sleeve:_shade(club.gk,.72)};
+  if(isGK)return {shirt:club.gk,shorts:0x24304d,socks:club.gk,sleeve:_shade(club.gk,.72),trim:_lum(club.gk)>.62?0x1b2333:0xf2f6ff};
   const shirt=club.shirt, second=club.shirt2;
   const pale=_lum(shirt)>.62;
   let shorts=club.shorts, socks=club.socks;
   if(Math.abs(_lum(shorts)-_lum(shirt))<.18) shorts=pale?_shade(shirt,.84):(Math.abs(_lum(second)-_lum(shirt))>=.22?second:_shade(shirt,.58));
   if(Math.abs(_lum(socks)-_lum(shorts))<.14) socks=(Math.abs(_lum(second)-_lum(shorts))>=.24?second:_shade(shorts,.5));
   const sleeve=pale?_shade(shirt,.80):(Math.abs(_lum(second)-_lum(shirt))>=.22?second:_shade(shirt,.62));
-  return {shirt,shorts,socks,sleeve};
+  const trim=Math.abs(_lum(second)-_lum(shirt))>=.2?second:(_lum(shirt)>.62?0x1b2333:0xf2f6ff);
+  return {shirt,shorts,socks,sleeve,trim};
 }
 const SKIN=[0xe3b08a,0xd79b6a,0xc98d5e,0xa9714a,0xf0c9a4,0x8d5a3b];
 const HAIR=[0x1d130c,0x121218,0x2a1c10,0x4a3220,0x0c0c10,0x33220f];
@@ -391,7 +392,9 @@ const PART_DEFS=[
   {n:'boot', c:44,geo:()=>new RoundedBoxGeometry(.11,.08,.25,1,.03)},
   {n:'upper',c:44,geo:()=>new THREE.CapsuleGeometry(.074,.17,3,8)},
   {n:'fore', c:44,geo:()=>new THREE.CapsuleGeometry(.057,.165,3,8)},
-  {n:'hand', c:44,geo:()=>new THREE.SphereGeometry(.055,8,6)}
+  {n:'hand', c:44,geo:()=>new THREE.SphereGeometry(.055,8,6)},
+  {n:'collar',c:22,geo:()=>new THREE.TorusGeometry(.106,.028,6,14)},
+  {n:'cuff', c:44,geo:()=>new THREE.TorusGeometry(.062,.016,6,12)}
 ];
 const partMeshes={}, partSlots={};
 for(const d of PART_DEFS){
@@ -420,6 +423,7 @@ function buildRig(p){
   N.chest=new THREE.Object3D();N.chest.position.y=1.45;body.add(N.chest);
   N.hips=new THREE.Object3D();N.hips.position.y=.97;body.add(N.hips);
   N.head=new THREE.Object3D();N.head.position.y=1.72;body.add(N.head);
+  N.neck=new THREE.Object3D();N.neck.position.y=1.585;body.add(N.neck);
   N.hair=new THREE.Object3D();N.hair.position.y=1.735;body.add(N.hair);
   [-1,1].forEach(sd=>{
     const leg=new THREE.Object3D();leg.position.set(sd*.112,.92,0);body.add(leg);
@@ -436,6 +440,8 @@ function buildRig(p){
     const hand=new THREE.Object3D();hand.position.y=-.2;elbow.add(hand);
     N.arms.push(arm);N.elbows.push(elbow);
     N['upper'+N.arms.length]=upper;N['fore'+N.arms.length]=fore;N['hand'+N.arms.length]=hand;
+    const cuff=new THREE.Object3D();cuff.position.y=-.245;arm.add(cuff);
+    N['cuff'+N.arms.length]=cuff;
   });
   const kit=p.kit;
   addSlot('torso',N.torso,kit.shirt);
@@ -450,7 +456,9 @@ function buildRig(p){
     addSlot('upper',N['upper'+i],kit.sleeve||kit.shirt);
     addSlot('fore',N['fore'+i],p.skin);
     addSlot('hand',N['hand'+i],p.skin);
+    addSlot('cuff',N['cuff'+i],kit.trim||0xf2f6ff);
   }
+  addSlot('collar',N.neck,kit.trim||0xf2f6ff);
   CURSLOTS=null;
   for(const k in partMeshes) if(partMeshes[k].instanceColor) partMeshes[k].instanceColor.needsUpdate=true;
   p.rig=N;
