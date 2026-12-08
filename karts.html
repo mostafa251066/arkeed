@@ -511,6 +511,8 @@ TX.asphalt.repeat.set(2.6,1);
 /* =========================================================
    المضمار — محافظات مصر
    ========================================================= */
+const TRACK = (new URLSearchParams(location.search).get('track')||'giza');
+const GIZA_ONLY = (TRACK==='giza');
 const HW = 9.9;            // نصف عرض الأسفلت
 const KERB = 1.1;
 const WALL = HW + 3.4;     // مكان الحواجز
@@ -574,6 +576,7 @@ const ZONES = [
   {id:'luxor',   name:'الأقصر',     from:0.85, to:1.00, g:0xdcbe8f, g2:0xcfae7c},
 ];
 function zoneColorAt(i){
+  if(GIZA_ONLY){ const t=0.5+0.5*Math.sin(i*0.31); return new THREE.Color(0xe6cfa4).lerp(new THREE.Color(0xd7bd8d), t*0.75); }
   const f = i/N;
   for(let z=0; z<ZONES.length; z++){
     const A=ZONES[z];
@@ -716,6 +719,8 @@ function at(f, off, sgn){
   }
 }
 
+let WATER=null, BALLOON=null;
+if(!GIZA_ONLY){
 /* =========================================================
    معالم المحافظات
    ========================================================= */
@@ -825,7 +830,6 @@ function at(f, off, sgn){
 }
 
 /* --- الإسكندرية: البحر + القلعة + المكتبة + مراكب --- */
-let WATER=null;
 {
   const g=new THREE.Group();
   // البحر
@@ -894,7 +898,6 @@ let WATER=null;
   world.add(g);
 }
 
-let BALLOON=null;
 /* --- الأقصر: معبد الكرنك + مسلتين + منطاد --- */
 {
   const g=new THREE.Group();
@@ -935,6 +938,44 @@ let BALLOON=null;
   g.add(bal); BALLOON=bal;
   world.add(g);
 }
+
+
+}
+
+/* ===== الجيزة: معالم على طول اللفة ===== */
+function buildGiza(){
+  const g=new THREE.Group();
+  const pyrM =new THREE.MeshLambertMaterial({color:0xe8c78f, emissive:0x4a3c22, emissiveIntensity:.35, flatShading:true});
+  const pyrM2=new THREE.MeshLambertMaterial({color:0xdcb87f, emissive:0x443722, emissiveIntensity:.35, flatShading:true});
+  function pyramid(f,off,sgn,h,mat){
+    const c=at(f,Math.abs(off),sgn);
+    const m=new THREE.Mesh(new THREE.ConeGeometry(h*0.95,h,4), mat||pyrM);
+    m.position.set(c.x,c.y+h/2,c.z); m.rotation.y=Math.PI/4+c.ry; g.add(m);
+  }
+  pyramid(.09,80,1,58); pyramid(.15,112,1,76,pyrM2); pyramid(.205,64,1,38,pyrM2);
+  pyramid(.73,86,-1,52,pyrM2);
+  { const c=at(.315,34,-1); const sp=new THREE.Group();
+    sp.add(box(14,4.4,5.4,MAT.sand,0,2.2,0));
+    sp.add(box(4.8,4.8,4.4,MAT.sand,5.6,6.4,0));
+    sp.add(box(6.4,1.2,5.8,MAT.sand,5.6,9.1,0));
+    sp.add(box(6.2,1.5,1.9,MAT.sand,7.6,1,1.7));
+    sp.add(box(6.2,1.5,1.9,MAT.sand,7.6,1,-1.7));
+    sp.position.set(c.x,c.y,c.z); sp.rotation.y=c.ry+Math.PI/2; sp.scale.setScalar(1.7); g.add(sp); }
+  for(let k=0;k<14;k++){ const f=.42+k*.011, sgn=(k%2)?1:-1, c=at(f,30+((k*9)%22),sgn);
+    const h=7+((k*4)%9);
+    g.add(box(7+((k*3)%5),h,8,MAT.sand,c.x,c.y+h/2,c.z,c.ry+((k%3)*.2)));
+    const rf=new THREE.Mesh(new THREE.ConeGeometry(6.2,2.6,4),MAT.stone2);
+    rf.position.set(c.x,c.y+h+1.3,c.z); rf.rotation.y=c.ry+Math.PI/4; g.add(rf); }
+  for(let k=0;k<4;k++){ const c=at(.66+k*.02,26+(k%2?8:0),(k%2)?1:-1);
+    const t=new THREE.Mesh(new THREE.ConeGeometry(7,5.4,4),MAT.dark);
+    t.position.set(c.x,c.y+2.7,c.z); t.rotation.y=c.ry+Math.PI/4; g.add(t); }
+  { const c=at(.88,34,1);
+    g.add(box(3,26,3,MAT.stone2,c.x,c.y+13,c.z,c.ry));
+    const tip=new THREE.Mesh(new THREE.ConeGeometry(2.2,4,4),MAT.gold);
+    tip.position.set(c.x,c.y+28,c.z); tip.rotation.y=c.ry+Math.PI/4; g.add(tip); }
+  world.add(g);
+}
+if(GIZA_ONLY){ buildGiza(); }
 
 /* بلاطات البوست */
 const PADS=[];
