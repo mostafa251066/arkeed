@@ -864,8 +864,8 @@ function updateCamera(dt){
   const bx=ballSmooth.x,bz=ballSmooth.z;
   let px,py,pz,lx,ly,lz,fov=42;
   if(camMode===0){
-    px=clamp(bx*.95+5.5,-40,40);py=11.2;pz=HW+10.4;
-    lx=clamp(bx+5.5,-44,44);ly=.55;lz=clamp(bz*.6,-15,15);fov=34;
+    px=clamp(bx*.97+4.5,-40,40);py=9.4;pz=clamp(bz+17,8,HW+8);
+    lx=clamp(bx+4.5,-44,44);ly=.45;lz=clamp(bz+1.2,-30,30);fov=36;
   }else if(camMode===1){
     px=clamp(bx*.7,-24,24);py=30;pz=HW+26;
     lx=clamp(bx*.85,-30,30);ly=0;lz=0;fov=44;
