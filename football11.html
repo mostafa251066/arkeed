@@ -9,8 +9,8 @@
 <style>
 :root{--ink:#fff;--dim:#cdd9f7;--acc:#ffcc4d}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#0a1226;font-family:"Baloo Bhaijaan 2","Noto Sans Arabic",system-ui,Tahoma,sans-serif;color:#fff;touch-action:none;overscroll-behavior:none}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+html,body{margin:0;height:100%;height:100dvh;overflow:hidden;background:#0a1226;font-family:"Baloo Bhaijaan 2","Noto Sans Arabic",system-ui,Tahoma,sans-serif;color:#fff;touch-action:none;overscroll-behavior:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;height:100dvh;display:block}
 canvas#radar{position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));width:104px;height:66px;border-radius:10px;background:rgba(6,14,30,.55);border:1px solid rgba(255,255,255,.16);z-index:4;display:none}
 .sb{position:fixed;top:calc(6px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));left:auto;transform:none;display:flex;flex-direction:column;background:rgba(9,16,38,.72);border:1px solid rgba(255,255,255,.2);border-radius:11px;box-shadow:0 4px 12px rgba(0,0,0,.35);overflow:hidden;min-width:0;z-index:6;display:none}
 .sbRow{display:flex;align-items:stretch;justify-content:center}
@@ -1195,6 +1195,20 @@ function onResize(){
   sizeRadar();
 }
 addEventListener('resize',onResize);
+if(window.visualViewport){visualViewport.addEventListener('resize',onResize);visualViewport.addEventListener('scroll',onResize)}
+let fsAsked=false;
+function goFull(){
+  if(fsAsked)return;fsAsked=true;
+  const el=document.documentElement;
+  const rq=el.requestFullscreen||el.webkitRequestFullscreen||el.mozRequestFullScreen||el.msRequestFullscreen;
+  if(rq&&!document.fullscreenElement){
+    try{const pr=rq.call(el,{navigationUI:'hide'});if(pr&&pr.catch)pr.catch(()=>{})}catch(_){}
+  }
+  try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(_){}
+  setTimeout(onResize,120);setTimeout(onResize,600);
+}
+document.addEventListener('pointerdown',goFull,{capture:true});
+document.addEventListener('click',goFull,{capture:true});
 addEventListener('orientationchange',()=>setTimeout(onResize,250));
 let lastT=performance.now();
 let radarTick=0;
