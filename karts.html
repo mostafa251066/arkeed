@@ -41,10 +41,10 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
 .card{flex:none;width:124px;max-height:100%;overflow:hidden;scroll-snap-align:center;background:#fff;border-radius:16px;padding:5px 5px 7px;
   box-shadow:0 2px 0 #ece3d6,0 6px 16px rgba(59,42,82,.07);border:2.5px solid #fff;
   transition:transform .15s ease,border-color .15s ease;cursor:pointer;
-  display:grid;grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:'ph' 'nm' 'st';row-gap:0}
+  display:grid;grid-template-rows:minmax(0,auto) auto auto;grid-template-areas:'ph' 'nm' 'st';row-gap:0;align-self:center}
 .card.sel{border-color:#ff5d8f;transform:translateY(-3px);box-shadow:0 2px 0 #f5c9d6,0 10px 22px rgba(255,93,143,.2)}
-.card .ph{grid-area:ph;border-radius:11px;overflow:hidden;background:#f2efe8;min-height:0;max-height:96px}
-.card .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.card .ph{grid-area:ph;border-radius:11px;overflow:hidden;background:linear-gradient(180deg,#f6f2ea,#efe9dd);min-height:0;aspect-ratio:1.46;display:grid;place-items:center}
+.card .ph img{width:100%;height:100%;object-fit:contain;object-position:center;display:block}
 .card .nm{grid-area:nm;display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin:4px 2px 3px}
 .card .nm b{font-size:14px;font-weight:800}
 .card .nm span{font-size:8.5px;color:#a294b6;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -183,7 +183,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
   .icobtn{height:28px;font-size:11.5px}
   #rail{padding:2px 10px 4px;gap:7px}
   .card{width:112px;padding:4px 4px 5px;border-radius:13px}
-  .card .ph{max-height:62px;border-radius:9px}
+  .card .ph{border-radius:9px}
   .card .nm{margin:3px 1px 2px}
   .card .nm b{font-size:12.5px}
   .card .nm span{display:none}
@@ -196,7 +196,6 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
   .go{padding:8px 18px;font-size:14px;border-radius:12px}
 }
 @media (max-height:330px){
-  .card .ph{max-height:44px}
   .card{width:104px}
   .st{font-size:7px}
   #picked .row b{font-size:13px}
