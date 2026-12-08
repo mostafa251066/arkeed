@@ -1094,7 +1094,7 @@ function makeKartState(ch, isPlayer, slot){
     drift:false, driftHold:0, driftT:0, nitro:isPlayer?38:0, boost:0,
     lap:0, idx:2, prevIdx:2, prog:0, fin:null, lapStart:0, best:Infinity, lapTimes:[],
     surf:0, lat:0, aiOff:(Math.random()-.5)*2.2, skill:0.9+Math.random()*0.12, hitT:0, wheelSpin:0,
-    item:null, spinT:0, spinDur:0.62, spinLock:0, padT:0, aiThrowT:0
+    item:null, spinT:0, spinDur:0.62, spinLock:0, padT:0, aiThrowT:0, offT:0, recoverT:0
   };
 }
 function placeKart(k, i, lat){
@@ -1138,21 +1138,24 @@ function stepKart(k, dt){
   k.lat = latOf(k.x, k.z, k.idx);
   const absLat=Math.abs(k.lat);
   k.surf = absLat <= HW-0.15 ? 0 : (absLat <= HW+KERB ? 1 : 2);
-  const surfGrip = k.surf===0?1:(k.surf===1?0.9:0.58);
-  const surfDrag = k.surf===0?0:(k.surf===1?0.5:2.4);
+  // الرملة بتاكل السرعة بالتدريج مش مرة واحدة
+  const offTgt = k.surf===2?1:(k.surf===1?0.32:0);
+  k.offT = approach(k.offT, offTgt, offTgt>k.offT?1.5:2.6, dt);
+  const surfGrip = 1-0.42*k.offT;
+  const surfDrag = 2.4*k.offT;
 
   // دوار بعد خبطة
   if(k.spinLock>0) k.spinLock=Math.max(0,k.spinLock-dt);
   if(k.spinT>0){
     k.spinT=Math.max(0,k.spinT-dt);
     if(k.spinT>0){
-      k.head += 7.0*dt;
+      k.head += 3.2*dt;
       k.vF *= (1-2.1*dt);
       if(k.vF<0) k.vF=0;
       k.vL*=0.9;
       if(k.isPlayer && Math.random()<0.5) emit(spark,3,k.x,k.y+1,k.z,3,1.6,.3);
     } else {
-      k.spinT=0; k.spinLock=Math.max(k.spinLock,0.9);
+      k.spinT=0; k.spinLock=Math.max(k.spinLock,0.9); k.recoverT=1.4;
       if(k.isPlayer){ shakeT=Math.max(shakeT,.12); }
     }
   }
@@ -1190,8 +1193,8 @@ function stepKart(k, dt){
 
   const boosting=k.boost>0;
   // سرعة
-  const vmax=p.vmax*(boosting?1.4:1)*(k.surf===2?0.74:1);
-  const acc=p.accel*(boosting?1.85:1)*(k.surf===2?0.78:1);
+  const vmax=p.vmax*(boosting?1.4:1)*(1-0.26*k.offT);
+  const acc=p.accel*(boosting?1.85:1)*(1-0.22*k.offT);
   if(k.vF<vmax) k.vF += acc*(1-clamp(k.vF/Math.max(vmax,1),0,1)*0.82)*dt;
   else k.vF -= (k.vF-vmax)*1.9*dt;
   k.vF -= k.vF*surfDrag*0.34*dt;
@@ -1202,16 +1205,27 @@ function stepKart(k, dt){
   if(k.padT>0) k.padT=Math.max(0,k.padT-dt);
   if(k.vF<0) k.vF=0;
 
-  // توجيه
-  k.steer = approach(k.steer, k.spinT>0?0:ctrl.steer, 20, dt);
+  // توجيه — أنعم وبعزم، الدركسيون مش بيقلب فجأة
+  const steerTgt = k.spinT>0?0:ctrl.steer;
+  k.steer = approach(k.steer, steerTgt, Math.abs(steerTgt)>Math.abs(k.steer)?9:13, dt);
   const spN=clamp(k.vF/p.vmax,0,1.4);
-  const turn=p.steer*1.14*(1-0.24*Math.min(1,spN))*(k.drift?1.3:1);
+  const turn=p.steer*0.82*(1-0.22*Math.min(1,spN))*(k.drift?1.3:1);
   k.head -= k.steer*turn*dt*clamp(k.vF/2.5,0,1);
 
+  // بعد الخبطة العربية بتظبط نفسها على اتجاه الطريق لوحدها
+  if(k.recoverT>0){
+    k.recoverT=Math.max(0,k.recoverT-dt);
+    const tg=TG[(k.idx+2)%N];
+    const tgtH=Math.atan2(tg.x, tg.z);
+    const d=((tgtH-k.head+Math.PI*3)%(Math.PI*2))-Math.PI;
+    const maxR=2.2*Math.min(1,k.recoverT*1.5+0.3);
+    k.head += clamp(d, -maxR*dt, maxR*dt);
+  }
+
   // انزلاق جانبي
-  const grip=p.grip*1.22*surfGrip*(k.drift?0.42:1);
+  const grip=p.grip*1.30*surfGrip*(k.drift?0.42:1);
   k.vL *= Math.exp(-grip*dt);
-  k.vL -= k.steer*k.vF*(k.drift?0.62:0.13)*dt;
+  k.vL -= k.steer*k.vF*(k.drift?0.62:0.10)*dt;
   k.vL = clamp(k.vL, -14, 14);
 
   const fx=Math.sin(k.head), fz=Math.cos(k.head);
@@ -1419,12 +1433,12 @@ function giveItem(k, bx){
   const kind = r<0.3?'rocket' : r<0.6?'bomb' : r<0.85?'crate' : 'nitro';
   if(kind==='nitro'){
     k.boost=Math.max(k.boost,1.35); k.nitro=100;
-    if(k.isPlayer){ toast('⚡ نيترو — انطلق!'); tone(700,.22,'square',.11,1400); noiseBurst(.3,.1,900); }
+    if(k.isPlayer){ toast('نيترو — انطلق!'); tone(700,.22,'square',.11,1400); noiseBurst(.3,.1,900); }
     return;
   }
   k.item=kind;
   if(k.isPlayer){
-    toast(ITEM_DEFS[kind].icon+' خدت '+ITEM_DEFS[kind].name+' — '+ITEM_DEFS[kind].hint);
+    toast('خدت '+ITEM_DEFS[kind].name+' — '+ITEM_DEFS[kind].hint);
     tone(620,.12,'triangle',.1,880); tone(940,.1,'triangle',.07,1200);
   }
 }
@@ -1494,16 +1508,16 @@ function throwItem(k, dir){
   if(kind==='crate'){
     const mesh=crateMesh(); mesh.position.set(px, k.y+0.7, pz); scene.add(mesh);
     shots.push({kind, x:px, y:k.y+0.7, z:pz, vx:fx*dir*6, vz:fz*dir*6, vy:0, t:0, life:12, owner:k, mesh, armed:1.0});
-    if(k.isPlayer) toast('📦 الصندوق وقع وراك');
+    if(k.isPlayer) toast('الصندوق وقع وراك');
   } else if(kind==='bomb'){
     const mesh=bombMesh(); mesh.position.set(px, k.y+1.1, pz); scene.add(mesh);
     shots.push({kind, x:px, y:k.y+1.1, z:pz, vx:fx*dir*24, vz:fz*dir*24, vy:6.5, t:0, life:2.2, owner:k, mesh});
-    if(k.isPlayer) toast('💣 اترمت القنبلة');
+    if(k.isPlayer) toast('اترمت القنبلة');
   } else {
     const mesh=rocketMesh(); mesh.position.set(px, k.y+1.0, pz); scene.add(mesh);
     const sp=dir>0?58:44;
     shots.push({kind, x:px, y:k.y+1.0, z:pz, vx:fx*sp*dir, vz:fz*sp*dir, vy:0, t:0, life:1.5, owner:k, mesh, dir});
-    if(k.isPlayer) toast('🚀 الصاروخ طار');
+    if(k.isPlayer) toast('الصاروخ طار');
   }
   tone(kind==='rocket'?300:220,.16,'sawtooth',.1, kind==='rocket'?900:120);
   noiseBurst(.2,.12,1000);
