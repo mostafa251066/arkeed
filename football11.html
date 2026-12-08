@@ -492,11 +492,24 @@ for(let t=0;t<2;t++)for(let i=0;i<11;i++){
     skin:SKIN[(i+t*3)%SKIN.length],hair:HAIR[(i*2+t)%HAIR.length],
     x:0,z:0,vx:0,vz:0,fx:t===0?1:-1,fz:0,face:t===0?Math.PI/2:-Math.PI/2,
     dir:t===0?1:-1,kickCool:0,think:Math.random()*.2,anim:Math.random()*6,lean:0,runPhase:0};
+  p.pace=1;p.shot=1;p.str=1;
   players.push(p);
 }
 /* ---- invented squad names, one per player ---- */
 const FIRST=['كريم','أحمد','يوسف','مروان','زياد','حمزة','سيف','طه','نادر','باسم','شريف','رامي','عمر','مصطفى','إسلام','خالد','وليد','أمير','فارس','أنس','طلعت','هيثم'];
 const LAST=['الشامي','مبروك','الديب','عبد الغني','سليمان','الحلواني','فودة','الشرقاوي','بدوي','الجندي','الشبراوي','عرفة','قطب','الزناتي','حسنين','المراكبي','سعفان','الدسوقي','أبو زيد','الطحاوي','البرعي','حمدان'];
+function rollAttributes(){
+  for(const p of players){
+    const r=slot=>({GK:[.86,.80,1.02],CB:[.94,1.00,1.14],RB:[1.06,.92,1.00],LB:[1.06,.92,1.00],
+      CM:[1.00,1.02,1.02],RM:[1.08,.98,.96],LM:[1.08,.98,.96],ST:[1.02,1.16,.98]}[slot]||[1,1,1]);
+    const b=r(p.role);
+    const j=()=> (Math.random()*2-1)*.05;
+    p.pace=+(b[0]+j()).toFixed(3);
+    p.shot=+(b[1]+j()).toFixed(3);
+    p.str =+(b[2]+j()).toFixed(3);
+  }
+}
+rollAttributes();
 (function pickNames(){
   const used=new Set(),usedLast=new Set();
   for(const p of players){
@@ -631,7 +644,7 @@ function updatePossession(dt){
   for(const p of players){
     if(!ball.owner)break;
     if(ball.owner.team===p.team||p.kickCool>0||p.role==='GK')continue;
-    if(dist(p,ball.owner)<1.05&&Math.random()<dt*2.4){
+    if(dist(p,ball.owner)<1.05&&Math.random()<dt*2.4*Math.min(1.7,Math.max(.55,(p.str||1)/(ball.owner.str||1)))){
       const o=ball.owner;
       ball.owner=p;ball.kicker=p;ball.lastKick=T-.15;
       p.kickCool=.12;o.kickCool=.4;
@@ -696,14 +709,15 @@ function shootBall(p,power,aimx,aimz,ai){
   const ax=gx-p.x, az=gz-p.z, an=Math.hypot(ax,az)||1;
   if(!dx&&!dz){dx=ax;dz=az}
   else{const dn=Math.hypot(dx,dz)||1;dx=dx/dn*.72+ax/an*.28;dz=dz/dn*.72+az/an*.28}
-  const err=ai?.088+.035*(1-power):.04+.022*(1-power);   // his shot is the tight, hard one; AI keeps the old balance
+  const err=((ai?.088+.035*(1-power):.04+.022*(1-power))/Math.max(.85,(p.shot||1)))*(ai?1.12:1);   // his shot is the tight, hard one; AI keeps the old balance
   dx+=rnd(-err,err);dz+=rnd(-err,err);
-  const pw=ai?13+21*Math.pow(power,.9):17+26*Math.pow(power,.82);
+  const pw=(ai?(13+21*Math.pow(power,.9))*.90:17+26*Math.pow(power,.82))*(p.shot||1);
   kick(p,dx,dz,pw, power>.5?2.0+3.4*power:.8+.9*power);
 }
 
 /* ================= AI ================= */
 function steer(p,tx,tz,dt,maxSp,accel=10){
+  maxSp*=(p.pace||1);
   const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);
   let vx=0,vz=0;
   if(d>.3){const s=Math.min(maxSp,d*3.2);vx=dx/d*s;vz=dz/d*s}
@@ -761,7 +775,7 @@ function aiDribble(p,dt){
     const dGoal=Math.hypot(gx-p.x,(0-p.z)*.5);
     const gk=players.find(o=>o.team!==p.team&&o.role==='GK');
     const gkOff=gk?Math.min(Math.abs(gk.z-POST*.8),Math.abs(gk.z+POST*.8)):2;
-    let pShoot=dGoal<12?.78:dGoal<18?.30:dGoal<25?.07:.02;
+    let pShoot=dGoal<12?.66:dGoal<18?.22:dGoal<25?.05:.015;
     if(gkOff<1.4)pShoot+=.16;
     if(od>3.2)pShoot+=.08;
     if(Math.abs(p.z)<HW*.82&&Math.random()<pShoot){
@@ -1070,7 +1084,7 @@ addEventListener('keyup',e=>{
 /* ================= human ================= */
 function humanUpdate(dt){
   const p=human;if(!p)return;
-  const spd=input.mag<.1?0:(input.sprint?SPRINT:RUN*clamp(input.mag/.72,.5,1))*1.06;
+  const spd=input.mag<.1?0:(input.sprint?SPRINT:RUN*clamp(input.mag/.72,.5,1))*1.06*(p.pace||1);
   const mx=basisR.x*input.sx+basisF.x*input.sy;
   const mz=basisR.z*input.sx+basisF.z*input.sy;
   const ml=Math.hypot(mx,mz)||1;
