@@ -66,6 +66,12 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
 .go{border:0;font:inherit;font-size:16px;font-weight:800;color:#fff;border-radius:15px;padding:10px 26px;
   background:linear-gradient(180deg,#ff7aa2,#ff4d7d);box-shadow:0 4px 0 #d63b66;cursor:pointer;white-space:nowrap}
 .go:active{transform:translateY(3px);box-shadow:0 1px 0 #d63b66}
+#lapprog{position:relative;width:120px;height:10px;margin-top:6px;border-radius:99px;
+  background:rgba(24,16,38,.55);border:1.5px solid rgba(255,255,255,.55);overflow:hidden;direction:rtl}
+#lapprog i{position:absolute;right:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ffb21f,#ff5d8f);
+  border-radius:99px;transition:width .18s linear}
+#lapprog .lpflag{position:absolute;left:0;top:0;bottom:0;width:10px;z-index:2;
+  background:repeating-conic-gradient(#fff 0 25%,#2b2233 0 50%) 0 0/5px 5px;box-shadow:-2px 0 0 rgba(0,0,0,.25)}
 #hud{position:fixed;inset:0;z-index:10;pointer-events:none;display:none}
 #hud.on{display:block}
 .hudtop{position:absolute;top:calc(7px + env(safe-area-inset-top));left:9px;right:9px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
@@ -226,6 +232,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
     <div class="hudcol">
       <div class="chip">المركز<b id="pos">٨</b></div>
       <div class="chip">اللفة<b id="lap">١/٣</b></div>
+      <div id="lapprog" title="بداية ونهاية اللفة"><i id="lpfill"></i><span class="lpflag"></span></div>
     </div>
     <canvas id="minimap" width="148" height="148"></canvas>
     <div class="hudcol">
@@ -1136,13 +1143,14 @@ function makeKartState(ch, isPlayer, slot){
     ch, mesh, isPlayer,
     x:0,y:0,z:0, head:0, vF:0, vL:0, steer:0, steerT:0,
     drift:false, driftHold:0, driftT:0, nitro:isPlayer?38:0, boost:0,
-    lap:0, idx:2, prevIdx:2, prog:0, fin:null, lapStart:0, best:Infinity, lapTimes:[],
+    lap:0, cross:0, idx:2, prevIdx:2, prog:0, fin:null, lapStart:0, best:Infinity, lapTimes:[],
+    vy:0, shieldT:0, ramT:0,
     surf:0, lat:0, aiOff:(Math.random()-.5)*2.2, skill:0.9+Math.random()*0.12, hitT:0, wheelSpin:0,
     item:null, spinT:0, spinDur:0.62, spinLock:0, padT:0, aiThrowT:0, offT:0, recoverT:0
   };
 }
 function placeKart(k, i, lat){
-  k.idx=i; k.prevIdx=i;
+  k.idx=i; k.prevIdx=i; k.cross=0; k.lap=0; k.prog=i;
   k.x=P[i].x+NR[i].x*lat; k.z=P[i].z+NR[i].z*lat; k.y=P[i].y;
   k.head=Math.atan2(TG[i].x, TG[i].z);
   k.vF=0; k.vL=0; k.steer=0;
@@ -1154,7 +1162,8 @@ function buildRace(charIdx){
   karts=[];
   const rivals = CHARS.map(c=>c.i).filter(i=>i!==charIdx);
   for(let i=rivals.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [rivals[i],rivals[j]]=[rivals[j],rivals[i]]; }
-  const gridOrder=[rivals[0],rivals[1],rivals[2],charIdx,rivals[3],rivals[4],rivals[5],rivals[6]];
+  // اللاعب بيبدأ آخر واحد في الشبكة، وبيكسب مراكزه في السباق
+  const gridOrder=[rivals[0],rivals[1],rivals[2],rivals[3],rivals[4],rivals[5],rivals[6],charIdx];
   gridOrder.forEach((ci,slot)=>{
     const k=makeKartState(CHARS[ci], ci===charIdx, slot);
     const back = 8 + slot*7;
@@ -1303,16 +1312,16 @@ function stepKart(k, dt){
       if(k.isPlayer){ tone(420,.25,'square',.08,1100); }
     }
   }
-  // عدّ اللفات
+  // عدّ اللفات — عدّاد عبور خط البداية، بيمشي لقدام بس
   k.prevIdx=k.idx;
   const progIdx=k.idx;
   if(k.lastIdx!==undefined){
     const d=progIdx-k.lastIdx;
-    if(d < -N*0.6){ k.lap++; if(k.isPlayer) onPlayerLap(k); }
-    else if(d > N*0.6){ if(k.lap>1) k.lap--; }
+    if(d < -N*0.6){ k.cross++; k.lap=Math.max(0,k.cross-1); if(k.isPlayer) onPlayerLap(k); }
+    else if(d > N*0.6){ if(k.cross>0){ k.cross--; k.lap=Math.max(0,k.cross-1); } }
   }
   k.lastIdx=progIdx;
-  k.prog = k.lap*N + k.idx + (k.lat<0?0:0);
+  k.prog = k.cross*N + k.idx;
 
   // حركة العجل + الميلان
   k.wheelSpin += k.vF*dt*2.6;
@@ -1548,18 +1557,18 @@ function throwItem(k, dir){
   if(!k.item || k.spinT>0 || state!=='race') return;
   const kind=k.item; k.item=null;
   const fx=Math.sin(k.head), fz=Math.cos(k.head);
-  const px=k.x+fx*1.9*dir, pz=k.z+fz*1.9*dir;
+  const px=k.x+fx*3.2*dir, pz=k.z+fz*3.2*dir;
   if(kind==='crate'){
     const mesh=crateMesh(); mesh.position.set(px, k.y+0.7, pz); scene.add(mesh);
     shots.push({kind, x:px, y:k.y+0.7, z:pz, vx:fx*dir*6, vz:fz*dir*6, vy:0, t:0, life:12, owner:k, mesh, armed:1.0});
     if(k.isPlayer) toast('الصندوق وقع وراك');
   } else if(kind==='bomb'){
     const mesh=bombMesh(); mesh.position.set(px, k.y+1.1, pz); scene.add(mesh);
-    shots.push({kind, x:px, y:k.y+1.1, z:pz, vx:fx*dir*24, vz:fz*dir*24, vy:6.5, t:0, life:2.2, owner:k, mesh});
+    shots.push({kind, x:px, y:k.y+1.1, z:pz, vx:fx*dir*62, vz:fz*dir*62, vy:5.5, t:0, life:2.2, owner:k, mesh});
     if(k.isPlayer) toast('اترمت القنبلة');
   } else {
     const mesh=rocketMesh(); mesh.position.set(px, k.y+1.0, pz); scene.add(mesh);
-    const sp=dir>0?58:44;
+    const sp=dir>0?84:62;
     shots.push({kind, x:px, y:k.y+1.0, z:pz, vx:fx*sp*dir, vz:fz*sp*dir, vy:0, t:0, life:1.5, owner:k, mesh, dir});
     if(k.isPlayer) toast('الصاروخ طار');
   }
@@ -1625,7 +1634,7 @@ function updateItems(dt, t){
       if(s.armed<=0){
         let victim=null;
         for(const k of karts){
-          if(k===s.owner && s.t<1.0) continue;
+          if(k===s.owner) continue;
           if(Math.hypot(k.x-s.x,k.z-s.z)<2.6){ victim=k; break; }
         }
         if(victim){ hitKart(victim,'crate'); boomAt(s.x,s.y,s.z,1.0); s.dead=true; }
@@ -1638,7 +1647,7 @@ function updateItems(dt, t){
     if(s.kind==='rocket') s.mesh.lookAt(s.x+s.vx, s.y, s.z+s.vz);
     // إصابة: أول خبطة تخلص على الشيء المقذوف
     for(const k of karts){
-      if(k===s.owner && s.t<0.25) continue;
+      if(k===s.owner) continue;
       if(Math.hypot(k.x-s.x,k.z-s.z) < (s.kind==='bomb'?2.4:2.0) && Math.abs(k.y+0.6-s.y)<2.2){
         if(s.kind==='bomb'){
           boomAt(s.x, s.y, s.z, 1.4);
@@ -1746,7 +1755,8 @@ function updateHUD(dt){
   if(!playerKart) return;
   const k=playerKart;
   $('lap').textContent=arNum(clamp(k.lap+1,1,3))+'/٣';
-  $('pos').textContent=arNum(rankOf(k));
+  $('pos').textContent=arNum(rankOf(k))+'/'+arNum(karts.length);
+  const lpEl=$('lpfill'); if(lpEl) lpEl.style.width=clamp((k.idx/N)*100,0,100)+'%';
   $('tm').textContent=fmtTime(raceTime);
   $('bl').textContent=isFinite(k.best)?fmtTime(k.best):'—';
   $('spdv').textContent=arNum(Math.round(k.vF*3.1));
@@ -1779,18 +1789,16 @@ function toast(txt){
    ========================================================= */
 function onPlayerLap(k){
   const t=raceTime-k.lapStart;
-  // حماية: لو عدّى خط البداية مرتين ورا بعض بسرعة (خبطة أو رجوع) دي مش لفة
-  if(t<8){ k.lap=Math.max(0,k.lap-1); return; }
-  const lapNow=k.lap;
   k.lapStart=raceTime;
-  k.lapTimes.push(t); if(t<k.best) k.best=t;
-  if(lapNow>=3 && k.lapTimes.length>=3){ finishRace(); return; }
-  if(lapNow===2){ showMsg('آخر لفة!'); toast('آخر لفة — اجري بكل حاجة'); tone(880,.2,'triangle',.12,1200); }
-  else { showMsg(arNum(lapNow+1)); toast('لفة '+arNum(lapNow+1)+' من ٣'); tone(660,.16,'triangle',.1,880); }
+  // أول عبور للخط = بداية اللفة الأولى، مش لفة كاملة
+  if(k.cross>=2 && t>5){ k.lapTimes.push(t); if(t<k.best) k.best=t; }
+  if(k.lap>=3){ finishRace(); return; }
+  if(k.lap===2){ showMsg('آخر لفة!'); toast('آخر لفة — اجري بكل حاجة'); tone(880,.2,'triangle',.12,1200); }
+  else if(k.lap===1){ showMsg(arNum(2)); toast('لفة ٢ من ٣ — عدّيت الخط'); tone(660,.16,'triangle',.1,880); }
 }
 function finishRace(){
   if(finished) return;
-  if(!playerKart || playerKart.lapTimes.length<3) return;   // مش بنخلص قبل ما هو يخلص لقاته
+  if(!playerKart) return;
   finished=true;
   state='done';
   const k=playerKart;
