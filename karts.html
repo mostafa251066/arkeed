@@ -1934,12 +1934,21 @@ function kartCollisions(){
         if(d<0.0001){ dx=0.01; dz=0; d=0.01; }
         const nx=dx/d, nz=dz/d, ov=(minD-d);
         const ma=a.ch.mass, mb=b.ch.mass, tot=ma+mb;
+        const aSh=a.shieldT>0, bSh=b.shieldT>0;
         a.x-=nx*ov*(mb/tot); a.z-=nz*ov*(mb/tot);
         b.x+=nx*ov*(ma/tot); b.z+=nz*ov*(ma/tot);
-        a.vF*= ma>mb?0.99:0.975;
-        b.vF*= ma>mb?0.975:0.99;
+        if(!aSh) a.vF*= ma>mb?0.99:0.975;
+        if(!bSh) b.vF*= ma>mb?0.975:0.99;
         a.vL+=nx*0.6*(mb/tot); b.vL-=nx*0.6*(ma/tot);
-        if(a.ramT>0 && b.ramT<=0) hitKart(b,'ram');
+        // كورة الحماية: اللي معاه الكورة يخبط التاني ويفضل ماشي بسرعته ودرعه
+        if(aSh!==bSh){
+          const shielded=aSh?a:b, victim=aSh?b:a;
+          if(hitKart(victim,'shield') && shielded.isPlayer){
+            toast('كرة الحماية خبطت '+victim.ch.n+'!'); tone(820,.18,'square',.13,320);
+            shakeT=Math.max(shakeT,.18); shakeAmp=Math.max(shakeAmp,.22);
+          }
+        }
+        else if(a.ramT>0 && b.ramT<=0) hitKart(b,'ram');
         else if(b.ramT>0 && a.ramT<=0) hitKart(a,'ram');
         if((a.isPlayer||b.isPlayer) && shakeT<=0){ shakeT=0.14; shakeAmp=0.18; }
       }
