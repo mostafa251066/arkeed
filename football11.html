@@ -494,6 +494,44 @@ for(let t=0;t<2;t++)for(let i=0;i<11;i++){
     dir:t===0?1:-1,kickCool:0,think:Math.random()*.2,anim:Math.random()*6,lean:0,runPhase:0};
   players.push(p);
 }
+/* ---- invented squad names, one per player ---- */
+const FIRST=['كريم','أحمد','يوسف','مروان','زياد','حمزة','سيف','طه','نادر','باسم','شريف','رامي','عمر','مصطفى','إسلام','خالد','وليد','أمير','فارس','أنس','طلعت','هيثم'];
+const LAST=['الشامي','مبروك','الديب','عبد الغني','سليمان','الحلواني','فودة','الشرقاوي','بدوي','الجندي','الشبراوي','عرفة','قطب','الزناتي','حسنين','المراكبي','سعفان','الدسوقي','أبو زيد','الطحاوي','البرعي','حمدان'];
+(function pickNames(){
+  const used=new Set(),usedLast=new Set();
+  for(const p of players){
+    let n='',ln='',g=0;
+    do{
+      ln=LAST[(Math.random()*LAST.length)|0];
+      n=FIRST[(Math.random()*FIRST.length)|0]+' '+ln;g++;
+    }while((used.has(n)||usedLast.has(ln))&&g<200);
+    used.add(n);usedLast.add(ln);p.name=n;
+  }
+})();
+function nameTexture(name,hot){
+  const f='800 42px "Baloo Bhaijaan 2", system-ui, Tahoma, sans-serif';
+  const m=document.createElement('canvas').getContext('2d');m.font=f;
+  const w=Math.ceil(m.measureText(name).width)+40,h=66;
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const x=cv.getContext('2d');x.font=f;x.textAlign='center';x.textBaseline='middle';
+  x.fillStyle=hot?'rgba(255,204,77,.95)':'rgba(8,14,30,.62)';
+  const r=18;
+  x.beginPath();
+  if(x.roundRect)x.roundRect(1,4,w-2,h-8,r);else x.rect(1,4,w-2,h-8);
+  x.fill();
+  x.fillStyle=hot?'#12192b':'#f2f6ff';
+  x.fillText(name,w/2,h/2+1);
+  const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+  return [t,w/h];
+}
+for(const p of players){
+  const [tex,ar]=nameTexture(p.name,false);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:false}));
+  sp.scale.set(.56*ar,.56,1);
+  sp.renderOrder=12;
+  scene.add(sp);
+  p.label=sp;
+}
 for(const p of players)buildRig(p);
 function kitColorList(p){
   const k=p.kit,s=p.skin,h=p.hair,arr=[k.shirt,k.shirt,k.shorts,s,h];
@@ -890,6 +928,16 @@ function updateCamera(dt){
   camera.position.copy(camPos);
   camera.lookAt(camLook);
   if(Math.abs(camera.fov-fov)>.15){camera.fov+=(fov-camera.fov)*Math.min(1,dt*4);camera.updateProjectionMatrix()}
+  for(const p of players){
+    const sp=p.label;if(!sp)continue;
+    const d=Math.hypot(p.x-ball.x,p.z-ball.z);
+    const mine=p.team===0;
+    sp.visible=(p===human)||d<30;
+    sp.position.set(p.x,2.52,p.z);
+    const hot=p===human;
+    sp.material.opacity=hot?1:(mine?.95:.78);
+    if(sp.__hot!==hot){sp.__hot=hot;sp.material.map.dispose();const [tex,ar]=nameTexture(p.name,hot);sp.material.map=tex;sp.material.needsUpdate=true;sp.scale.set(.56*ar,.56,1)}
+  }
   if(human&&elActs){
     _proj.set(human.x,1.0,human.z).project(camera);
     const sx=(_proj.x*.5+.5)*innerWidth, sy=(-_proj.y*.5+.5)*innerHeight;
