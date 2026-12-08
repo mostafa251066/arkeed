@@ -1087,7 +1087,7 @@ function makeKartState(ch, isPlayer, slot){
     drift:false, driftHold:0, driftT:0, nitro:isPlayer?38:0, boost:0,
     lap:0, idx:2, prevIdx:2, prog:0, fin:null, lapStart:0, best:Infinity, lapTimes:[],
     surf:0, lat:0, aiOff:(Math.random()-.5)*2.2, skill:0.9+Math.random()*0.12, hitT:0, wheelSpin:0,
-    item:null, spinT:0, spinDur:0.62, spinLock:0, aiThrowT:0
+    item:null, spinT:0, spinDur:0.62, spinLock:0, padT:0, aiThrowT:0
   };
 }
 function placeKart(k, i, lat){
@@ -1192,6 +1192,7 @@ function stepKart(k, dt){
     k.vF -= k.vF*(1-ctrl.throttle)*2.6*dt;
   }
   if(k.hitT>0) k.hitT-=dt;
+  if(k.padT>0) k.padT=Math.max(0,k.padT-dt);
   if(k.vF<0) k.vF=0;
 
   // توجيه
@@ -1232,8 +1233,8 @@ function stepKart(k, dt){
   // بلاطة بوست
   for(const pad of PADS){
     const d=Math.hypot(k.x-pad.x, k.z-pad.z);
-    if(d<pad.r && k.hitT<=0){
-      k.boost=Math.max(k.boost,0.85); k.nitro=Math.min(100,k.nitro+14); k.hitT=0.3;
+    if(d<pad.r && k.padT<=0){
+      k.boost=Math.max(k.boost,0.85); k.nitro=Math.min(100,k.nitro+14); k.padT=1.4;
       if(k.isPlayer){ tone(420,.25,'square',.08,1100); }
     }
   }
@@ -1462,17 +1463,17 @@ function boomAt(x,y,z,scale){
   booms.push({m, ring, t:0, life:.55, scale:scale||1});
   for(let i=0;i<14;i++) emit(spark,5,x,y,z,7,3,.5);
 }
-function hitKart(k, kind){
+function hitKart(k, kind, silent){
   // لازم دايماً ترجع: مفيش خبطة بتمد خبطة شغالة، وفيه تهدئة بعد كل خبطة
-  if(k.spinT>0 || k.spinLock>0) return;
+  if(k.spinT>0 || k.spinLock>0) return false;
   const dur = kind==='bomb'?0.55:0.62;
   k.spinDur=dur; k.spinT=dur; k.spinLock=dur+1.15;
   k.vF*=0.32; k.vL+=(Math.random()-.5)*7; k.boost=0;
   k.item = Math.random()<0.35?null:k.item;
   if(k.isPlayer){ shakeT=.4; shakeAmp=.55; }
-  toast(k.ch.n+' اتخبط!');
-  tone(150,.3,'sawtooth',.16,55); noiseBurst(.32,.16,520);
+  if(!silent){ toast(k.ch.n+' اتخبط!'); tone(150,.3,'sawtooth',.16,55); noiseBurst(.32,.16,520); }
   boomAt(k.x, k.y+0.8, k.z, 0.8);
+  return true;
 }
 function throwItem(k, dir){
   if(!k.item || k.spinT>0 || state!=='race') return;
@@ -1525,6 +1526,8 @@ function updateItems(dt, t){
   for(let i=shots.length-1;i>=0;i--){
     const s=shots[i];
     s.t+=dt;
+    if(!s.dead && s.t>15) s.dead=true;            // سقف أمان: مفيش حاجة تفضل على الأرض
+    if(s.dead){ scene.remove(s.mesh); shots.splice(i,1); continue; }
     if(s.kind==='rocket'){
       // توجيه نحو الهدف
       if(!s.target || s.target.spinT>2) s.target=nearestTarget(s.owner, s.dir, 75, 0.6);
@@ -1544,45 +1547,46 @@ function updateItems(dt, t){
       s.x+=s.vx*dt; s.z+=s.vz*dt; s.y+=s.vy*dt;
       if(s.y<0.6){ s.y=0.6; s.vy*=-0.42; s.vx*=0.55; s.vz*=0.55; }
     } else {
+      // الصندوق المتفجر
       s.x+=s.vx*dt; s.z+=s.vz*dt;
       s.vx*=0.92; s.vz*=0.92;
       if(s.armed>0) s.armed-=dt;
       s.mesh.position.set(s.x,s.y,s.z);
       s.mesh.rotation.y+=dt*3;
       if(s.armed<=0){
+        let victim=null;
         for(const k of karts){
           if(k===s.owner && s.t<1.0) continue;
-          if(Math.hypot(k.x-s.x,k.z-s.z)<2.4){
-            hitKart(k,'crate'); s.t=99;
-            break;
-          }
+          if(Math.hypot(k.x-s.x,k.z-s.z)<2.6){ victim=k; break; }
         }
+        if(victim){ hitKart(victim,'crate'); boomAt(s.x,s.y,s.z,1.0); s.dead=true; }
+        else if(s.t>3.0){ boomAt(s.x,s.y,s.z,.7); s.dead=true; }   // محدش خده: يتشال خلاص
       }
-      if(s.t>99){ scene.remove(s.mesh); shots.splice(i,1); continue; }
+      if(s.dead){ scene.remove(s.mesh); shots.splice(i,1); }
       continue;
     }
     s.mesh.position.set(s.x,s.y,s.z);
     if(s.kind==='rocket') s.mesh.lookAt(s.x+s.vx, s.y, s.z+s.vz);
-    // إصابة
+    // إصابة: أول خبطة تخلص على الشيء المقذوف
     for(const k of karts){
       if(k===s.owner && s.t<0.25) continue;
       if(Math.hypot(k.x-s.x,k.z-s.z) < (s.kind==='bomb'?2.4:2.0) && Math.abs(k.y+0.6-s.y)<2.2){
         if(s.kind==='bomb'){
           boomAt(s.x, s.y, s.z, 1.4);
-          for(const o of karts) if(Math.hypot(o.x-s.x,o.z-s.z)<7.5) hitKart(o,'bomb');
+          let snd=false; for(const o of karts) if(Math.hypot(o.x-s.x,o.z-s.z)<7.5){ if(hitKart(o,'bomb',snd)) snd=true; }
         } else {
           hitKart(k,'rocket');
           boomAt(s.x, s.y, s.z, 1);
         }
-        s.t=99;
+        s.dead=true;
         break;
       }
     }
-    if(s.t>s.life){
-      if(s.kind==='bomb'){ boomAt(s.x,s.y,s.z,1.2); for(const o of karts) if(Math.hypot(o.x-s.x,o.z-s.z)<6.5) hitKart(o,'bomb'); }
-      s.t=99;
+    if(!s.dead && s.t>s.life){
+      if(s.kind==='bomb'){ boomAt(s.x,s.y,s.z,1.2); let snd2=false; for(const o of karts) if(Math.hypot(o.x-s.x,o.z-s.z)<6.5){ if(hitKart(o,'bomb',snd2)) snd2=true; } }
+      s.dead=true;
     }
-    if(s.t>99){ scene.remove(s.mesh); shots.splice(i,1); }
+    if(s.dead){ scene.remove(s.mesh); shots.splice(i,1); }
   }
   for(let i=booms.length-1;i>=0;i--){
     const b=booms[i];
@@ -1988,7 +1992,7 @@ window.__g={get state(){return state},
              vF:+playerKart.vF.toFixed(1),head:+playerKart.head.toFixed(2),idx:playerKart.idx,
              lap:playerKart.lap,lat:+playerKart.lat.toFixed(1),item:playerKart.item,
              pos:rankOf(playerKart),surf:playerKart.surf}; },
-  stepSim:(n)=>{ for(let i=0;i<n;i++){ if(playerKart){ const c=aiCtrl(playerKart); playerCtrl.steer=c.steer; playerCtrl.throttle=c.throttle; } for(const k of karts) stepKart(k,FIXED); kartCollisions(); raceTime+=FIXED; }
+  stepSim:(n)=>{ for(let i=0;i<n;i++){ if(playerKart){ const c=aiCtrl(playerKart); playerCtrl.steer=c.steer; playerCtrl.throttle=c.throttle; } for(const k of karts) stepKart(k,FIXED); kartCollisions(); updateItems(FIXED, clock+i*FIXED); raceTime+=FIXED; }
                  if(playerKart){ const k=playerKart;
                    camPos.set(k.x-Math.sin(k.head)*6,k.y+2.6,k.z-Math.cos(k.head)*6);
                    camLook.set(k.x,k.y+1,k.z); } updateCamera(0.016); }};
