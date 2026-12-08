@@ -542,7 +542,7 @@ let phase='menu', half=1, clockT=0, score=[0,0];
 const STAT={sh:0,ps:0};
 let halfMinutes=4, HALF_LEN=240;
 let human=null, playerDir=1, kickoffTeam=0, phaseT=0, playerDirNext=1;
-let autoPlay=qs.has('auto'), switchCool=0, nextKick=1;
+let autoPlay=qs.has('auto'), switchCool=0, nextKick=1, manualHold=0;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 function segDist(px,pz,ax,az,bx,bz){
   const dx=bx-ax,dz=bz-az,len2=dx*dx+dz*dz||1;
@@ -1095,7 +1095,7 @@ function pickHuman(){
   const [best,bd]=nearestMateToBall(null);
   if(!best)return;
   if(!human||human.team!==0||human.role==='GK'){human=best;switchCool=.25;return}
-  if(switchCool>0)return;
+  if(switchCool>0||manualHold>0)return;
   const hd=Math.hypot(human.x-ball.x,human.z-ball.z);
   if(bd+1.1<hd){human=best;switchCool=.45}
 }
@@ -1115,7 +1115,7 @@ function switchToNearestToBall(){
   list.sort((a,b)=>a[1]-b[1]);
   let pick=list[0][0];
   if(pick===human&&list.length>1)pick=list[1][0];
-  human=pick;switchCool=.45;
+  human=pick;switchCool=.45;manualHold=2.4;   // his choice sticks until the ball changes hands
 
 }
 
@@ -1197,6 +1197,7 @@ function endMatch(){
 function stepPlay(dt){
   clockT+=dt;
   if(switchCool>0)switchCool-=dt;
+  if(manualHold>0)manualHold-=dt;
   if(human&&!autoPlay)humanUpdate(dt);
   for(const p of players){if(p===human&&!autoPlay)continue;aiUpdate(p,dt)}
   if(!human||autoPlay)pickHuman();
