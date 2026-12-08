@@ -1463,6 +1463,10 @@ function boomAt(x,y,z,scale){
   booms.push({m, ring, t:0, life:.55, scale:scale||1});
   for(let i=0;i<14;i++) emit(spark,5,x,y,z,7,3,.5);
 }
+function disposeObj(o){
+  o.traverse(c=>{ if(c.geometry) c.geometry.dispose();
+    if(c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(m=>{ if(m&&m.dispose) m.dispose(); }); } });
+}
 function hitKart(k, kind, silent){
   // لازم دايماً ترجع: مفيش خبطة بتمد خبطة شغالة، وفيه تهدئة بعد كل خبطة
   if(k.spinT>0 || k.spinLock>0) return false;
@@ -1527,7 +1531,7 @@ function updateItems(dt, t){
     const s=shots[i];
     s.t+=dt;
     if(!s.dead && s.t>15) s.dead=true;            // سقف أمان: مفيش حاجة تفضل على الأرض
-    if(s.dead){ scene.remove(s.mesh); shots.splice(i,1); continue; }
+    if(s.dead){ scene.remove(s.mesh); disposeObj(s.mesh); shots.splice(i,1); continue; }
     if(s.kind==='rocket'){
       // توجيه نحو الهدف
       if(!s.target || s.target.spinT>2) s.target=nearestTarget(s.owner, s.dir, 75, 0.6);
@@ -1562,7 +1566,7 @@ function updateItems(dt, t){
         if(victim){ hitKart(victim,'crate'); boomAt(s.x,s.y,s.z,1.0); s.dead=true; }
         else if(s.t>3.0){ boomAt(s.x,s.y,s.z,.7); s.dead=true; }   // محدش خده: يتشال خلاص
       }
-      if(s.dead){ scene.remove(s.mesh); shots.splice(i,1); }
+      if(s.dead){ scene.remove(s.mesh); disposeObj(s.mesh); shots.splice(i,1); }
       continue;
     }
     s.mesh.position.set(s.x,s.y,s.z);
@@ -1586,7 +1590,7 @@ function updateItems(dt, t){
       if(s.kind==='bomb'){ boomAt(s.x,s.y,s.z,1.2); let snd2=false; for(const o of karts) if(Math.hypot(o.x-s.x,o.z-s.z)<6.5){ if(hitKart(o,'bomb',snd2)) snd2=true; } }
       s.dead=true;
     }
-    if(s.dead){ scene.remove(s.mesh); shots.splice(i,1); }
+    if(s.dead){ scene.remove(s.mesh); disposeObj(s.mesh); shots.splice(i,1); }
   }
   for(let i=booms.length-1;i>=0;i--){
     const b=booms[i];
