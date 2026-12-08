@@ -34,6 +34,17 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   .bar{bottom:calc(3px + env(safe-area-inset-bottom));gap:6px}
   .btn{font-size:12px;padding:4px 10px;border-radius:11px;box-shadow:0 3px 0 #d93d70}
   .btn.alt{box-shadow:0 3px 0 #1b7fc4}
+  .over div{padding:8px 12px;border-radius:16px;min-width:0;width:min(92vw,320px);max-height:92vh;overflow:auto}
+  .over h2{font-size:17px;margin:0 0 2px}
+  .over p{font-size:11px;margin:0 0 6px}
+  .over .btn{font-size:11.5px;padding:4px 9px;border-radius:10px;box-shadow:0 3px 0 #d93d70}
+  .over .btn.alt{box-shadow:0 3px 0 #1b7fc4}
+  .over input{font-size:11.5px!important;padding:4px 8px!important;border-radius:9px!important;margin-bottom:5px!important}
+  #netCodeBig{font-size:18px!important}
+  #net p{display:none}
+  #netName{display:none}
+  #net .btn{margin-bottom:5px!important}
+  #mode .btn{min-width:0!important;width:100%;margin:0 0 5px!important}
 }
 </style></head><body>
 <div class="hud"><span class="brand">أركيد</span><a class="back" href="index.html">رجوع للألعاب</a></div>
@@ -41,6 +52,19 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div class="msg" id="msg"></div>
 <div class="bar"><button class="btn alt" id="draw">اسحب طوبة</button><button class="btn" id="again">لعبة جديدة</button><button class="btn alt" id="mute" aria-label="الصوت" style="padding:8px 16px"></button></div>
 <div class="over" id="ov"><div><h2 id="ot"></h2><p id="op"></p><button class="btn" id="ob">العب تاني</button></div></div>
+<div class="over on" id="mode"><div><h2>دومينو</h2><p>اختار طريقة اللعب</p>
+  <button class="btn" id="mCpu" style="margin:4px auto 8px;display:block;min-width:200px">العب مع الكمبيوتر</button>
+  <button class="btn alt" id="mFriend" style="margin:0 auto;display:block;min-width:200px">العب مع صاحبك</button></div></div>
+<div class="over" id="net"><div><h2>اللعب مع صاحبك</h2><p id="netStatus">اعمل غرفة وابعت الكود، أو ادخل بكود صاحبك</p>
+  <input id="netName" placeholder="اسمك" maxlength="14" style="font:inherit;text-align:center;border:2px solid #f1dfc6;border-radius:12px;padding:6px 10px;width:100%;margin-bottom:8px">
+  <button class="btn alt" id="netCreate" style="display:block;width:100%;margin-bottom:8px">اعمل غرفة</button>
+  <div id="netCodeBox" style="display:none;margin-bottom:8px">الكود: <b id="netCodeBig" style="font-size:26px;letter-spacing:4px"></b></div>
+  <input id="netCode" placeholder="كود الغرفة" inputmode="numeric" maxlength="6" style="font:inherit;text-align:center;border:2px solid #f1dfc6;border-radius:12px;padding:6px 10px;width:100%;margin-bottom:8px">
+  <button class="btn" id="netJoin" style="display:block;width:100%;margin-bottom:8px">ادخل غرفة</button>
+  <button class="btn" id="netStart" style="display:none;width:100%;margin-bottom:8px">ابدأ اللعب</button>
+  <button class="btn alt" id="netSolo" style="width:100%">العب من غير نت</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
 </script>
@@ -193,6 +217,7 @@ function start(){
   S.turn=best.p;S.busy=true;updHud();sayMsg(best.p===0?'عندك أكبر طوبة، هتبدأ':'الكمبيوتر بيبدأ');
   setTimeout(()=>{putTile(best.p,best.i,0,()=>{S.busy=false;nextTurn(best.p===0?1:0,true)})},700);wake()}
 function nextTurn(p,afterPlay){
+  setTimeout(syncOut,0);
   if(S.over)return;
   if(afterPlay&&S.hand[1-p===0?0:1]&&false){}
   // check win of previous player
@@ -202,7 +227,7 @@ function nextTurn(p,afterPlay){
     if(anyPlay(0)){sayMsg('دورك. اضغط على طوبة منوّرة');S.passes=0}
     else if(S.yard.length){sayMsg('مفيش عندك طوبة تنفع. اسحب من المخزن')}
     else{sayMsg('مفيش حاجة تنفع. دورك عدّى');setTimeout(()=>doPass(0),900)}
-  }else{sayMsg('دور الكمبيوتر…');S.busy=true;updHud();setTimeout(aiPlay,900)}
+  }else{ if(NET.on){sayMsg('دور صاحبك…');S.busy=false;updHud();syncOut();return;} sayMsg('دور الكمبيوتر…');S.busy=true;updHud();setTimeout(aiPlay,900)}
 }
 function layoutHandIfIdle(){if(!anims.length){layoutHand()}else setTimeout(layoutHandIfIdle,150)}
 function doPass(p){S.passes++;if(S.passes>=2&&!S.yard.length)return blockEnd();nextTurn(1-p)}
@@ -222,9 +247,77 @@ function burst(){for(let i=0;i<70;i++){const m=new THREE.Mesh(cGeo,new THREE.Mes
 let lastC=0;function stepConfetti(now){const dt=Math.min(.05,(now-(lastC||now))/1000);lastC=now;
   for(let i=confetti.length-1;i>=0;i--){const c=confetti[i];c.vy-=16*dt;c.m.position.x+=c.vx*dt;c.m.position.y+=c.vy*dt;c.m.position.z+=c.vz*dt;c.m.rotation.x+=c.rx*dt;c.m.rotation.z+=c.rz*dt;
     if(c.m.position.y<-1||now-c.t0>2600){scene.remove(c.m);c.m.material.dispose();confetti.splice(i,1)}}}
-function finish(w,why){S.over=true;S.busy=false;clearGhosts();updHud();
-  if(w===0){SFX.win();burst()}else if(w===1)SFX.lose();$('ot').textContent=w===0?'كسبت! 🎉'.replace(' 🎉',''):w===1?'الكمبيوتر كسب':'تعادل';$('op').textContent=why;
+function finish(w,why){S.over=true;S.winner=w;S.busy=false;clearGhosts();updHud();
+  if(w===0){SFX.win();burst()}else if(w===1)SFX.lose();$('ot').textContent=w===0?'كسبت!':w===1?(NET.on?'صاحبك كسب':'الكمبيوتر كسب'):'تعادل';$('op').textContent=why;
   setTimeout(()=>$('ov').classList.add('on'),600)}
+
+// ---------- online ----------
+const NET={on:false,host:false,seat:0};
+function syncOut(){ if(NET.on&&NET.host&&window.Rooms){ try{ Rooms.send({k:'st',s:snapFor(1)}); }catch(e){} } }
+function myPlay(idx,arm){
+  if(NET.on&&!NET.host){ S.busy=true; updHud(); try{Rooms.send({k:'play',idx:idx,arm:arm});}catch(e){} return; }
+  S.busy=true; clearGhosts(); updHud(); putTile(0,idx,arm,()=>{S.busy=false;nextTurn(1,true)});
+}
+function myDraw(){
+  if(NET.on&&!NET.host){ try{Rooms.send({k:'draw'});}catch(e){} return; }
+  if(S.turn!==0||S.busy||S.over||anyPlay(0)||!S.yard.length)return;
+  SFX.draw();S.hand[0].push(S.yard.pop());layoutHand();updHud();
+  sayMsg(anyPlay(0)?'دورك. اضغط على طوبة منوّرة':(S.yard.length?'لسه مفيش. اسحب تاني':'مفيش حاجة تنفع'));wake();
+  if(!anyPlay(0)&&!S.yard.length)setTimeout(()=>doPass(0),900);
+  syncOut();
+}
+function startOnlineHost(){
+  NET.on=true; NET.host=true; NET.seat=0;
+  $('mode').classList.remove('on'); $('net').classList.remove('on');
+  start(); sayMsg('الغرفة بدأت — دورك'); syncOut();
+}
+function startOnlineGuest(){
+  NET.on=true; NET.host=false; NET.seat=1;
+  $('mode').classList.remove('on'); $('net').classList.remove('on');
+  sayMsg('مستني المضيف يلعب…');
+}
+function wireNet(){
+  $('mCpu').onclick=function(){ NET.on=false; $('mode').classList.remove('on'); start(); };
+  $('mFriend').onclick=function(){ $('mode').classList.remove('on'); $('net').classList.add('on'); };
+  $('netSolo').onclick=function(){ NET.on=false; $('net').classList.remove('on'); start(); };
+  if(!window.Rooms){ $('netCreate').disabled=true; $('netJoin').disabled=true; $('netStatus').textContent='اللعب أونلاين مش متاح هنا — العب مع الكمبيوتر'; return; }
+  $('netCreate').onclick=function(){
+    $('netStatus').textContent='بجهّز الغرفة...';
+    Rooms.create({name:(($('netName').value||'').trim()||'المضيف'),maxPlayers:2,
+      onStatus:function(st,txt){ if(st==='lobby'){ $('netStatus').textContent='الغرفة جاهزة — ابعت الكود لصاحبك'; $('netCodeBox').style.display='block'; $('netCodeBig').textContent=Rooms.code; } else if(txt) $('netStatus').textContent=txt; },
+      onError:function(m){ $('netStatus').textContent=m||'الغرفة مش راضية تفتح'; },
+      onPlayers:function(list){ if((list||[]).length>=2) $('netStart').style.display='block'; },
+      onMessage:function(m){
+        if(!m||!m.d) return;
+        if(m.d.k==='play'){
+          if(S.turn!==1||S.busy||S.over) return;
+          var idx=m.d.idx, arm=m.d.arm; if(idx<0||idx>=S.hand[1].length) return;
+          var t=S.hand[1][idx]; if(canPlay(t).indexOf(arm)<0) return;
+          S.busy=true; updHud(); putTile(1,idx,arm,function(){S.busy=false;nextTurn(0,true);syncOut();});
+        } else if(m.d.k==='draw'){
+          if(S.turn!==1||S.busy||S.over||anyPlay(1)||!S.yard.length) return;
+          S.hand[1].push(S.yard.pop()); SFX.draw(); layoutAI(); updHud(); sayMsg('صاحبك سحب طوبة');
+          setTimeout(function(){ if(!anyPlay(1)&&!S.yard.length) doPass(1); syncOut(); },900);
+        }
+      }
+    });
+  };
+  $('netJoin').onclick=function(){
+    var code=($('netCode').value||'').replace(/\D/g,'');
+    if(code.length<4){ $('netStatus').textContent='اكتب الكود الأول'; return; }
+    $('netStatus').textContent='بدخل الغرفة...';
+    Rooms.join({code:code,name:(($('netName').value||'').trim()||'لاعب'),
+      onStatus:function(st,txt){ if(st==='lobby') $('netStatus').textContent='داخل الغرفة — مستنيين المضيف يبدأ'; else if(txt) $('netStatus').textContent=txt; },
+      onError:function(m){ $('netStatus').textContent=m||'الكود مش مظبوط'; },
+      onStart:function(){ startOnlineGuest(); },
+      onMessage:function(m){ if(m&&m.d&&m.d.k==='st'){ renderSnap(m.d.s,1);
+        if(m.d.s.over){ var won=(m.d.s.winner===1); $('ot').textContent=won?'كسبت!':(m.d.s.winner===0?'صاحبك كسب':'تعادل');
+          $('op').textContent='الجولة خلصت'; setTimeout(function(){$('ov').classList.add('on')},400); } } },
+      onClosed:function(m){ $('netStatus').textContent=m||'الاتصال اتقطع'; }
+    });
+  };
+  $('netStart').onclick=function(){ try{Rooms.start({t0:Date.now()});}catch(e){} startOnlineHost(); };
+}
 
 // ---------- input ----------
 const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let dn=null;
@@ -234,16 +327,16 @@ renderer.domElement.addEventListener('pointerup',e=>{
   if(S.over||S.busy||S.turn!==0)return;
   mv.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mv,cam);
   const gh=ray.intersectObjects(ghosts,false)[0];
-  if(gh&&S.sel>=0){const idx=S.sel;S.sel=-1;clearGhosts();S.busy=true;updHud();putTile(0,idx,gh.object.userData.arm,()=>{S.busy=false;nextTurn(1,true)});return}
+  if(gh&&S.sel>=0){const idx=S.sel;S.sel=-1;clearGhosts();myPlay(idx,gh.object.userData.arm);return}
   const hits=ray.intersectObjects(handObjs.map(o=>o.userData.body||o.children[0]),false);
   if(hits.length){const g=hits[0].object.parent;const idx=g.userData.idx;const t=S.hand[0][idx];
     const ks=canPlay(t);
     if(!ks.length){sayMsg('الطوبة دي مش بتنفع');SFX.nope();shake(g);return}
-    if(S.chain.length===0||ks.length===1){S.busy=true;clearGhosts();updHud();putTile(0,idx,ks[0],()=>{S.busy=false;nextTurn(1,true)});return}
+    if(S.chain.length===0||ks.length===1){myPlay(idx,ks[0]);return}
     SFX.pick();S.sel=idx;layoutHand();showGhosts(t);sayMsg('اختار الناحية المنوّرة');wake();return}
   // tap elsewhere: keep selection
 });
-$('draw').onclick=()=>{if(S.turn!==0||S.busy||S.over||anyPlay(0)||!S.yard.length)return;SFX.draw();S.hand[0].push(S.yard.pop());layoutHand();updHud();sayMsg(anyPlay(0)?'دورك. اضغط على طوبة منوّرة':(S.yard.length?'لسه مفيش. اسحب تاني':'مفيش حاجة تنفع'));wake();if(!anyPlay(0)&&!S.yard.length)setTimeout(()=>doPass(0),900)};
+$('draw').onclick=myDraw;
 function muteLbl(){$('mute').textContent=muted?'كتم':'صوت'}muteLbl();
 $('mute').onclick=()=>{muted=!muted;localStorage.dom3dMute=muted?'1':'0';muteLbl();ac();if(!muted)tone(520,.08,'triangle',.1)};
 $('again').onclick=start;$('ob').onclick=start;
@@ -270,6 +363,27 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);cam.asp
 addEventListener('resize',resize);resize();
 // make hand tile objects pickable via body
 const _make=makeTile;
-start();wake();
+wireNet();layoutHand();layoutAI();updHud();wake();
+function snapFor(seat){
+  return {tiles:S.chain.map(function(t,i){var o=chainObjs[i];return {a:t.a,b:t.b,x:+o.position.x.toFixed(3),z:+o.position.z.toFixed(3),ry:+o.rotation.y.toFixed(4)};}),
+    arm:[0,1].map(function(k){var a=S.arm[k];return a?{x:+a.end.x.toFixed(3),y:+a.end.y.toFixed(3),dx:+a.dir.x.toFixed(3),dy:+a.dir.y.toFixed(3),val:a.val}:null;}),
+    my:S.hand[seat].map(function(t){return [t[0],t[1]];}), oppCount:S.hand[1-seat].length,
+    yard:S.yard.length, turn:S.turn, over:S.over, winner:(S.winner===undefined?null:S.winner), scores:[pips(0),pips(1)]};
+}
+function renderSnap(s,seat){
+  anims.length=0; clearGhosts();
+  chainObjs.forEach(function(o){groupTiles.remove(o)}); chainObjs=[];
+  S.chain=s.tiles.map(function(t){return {a:t.a,b:t.b}});
+  S.arm=s.arm.map(function(a){return a?{end:new THREE.Vector2(a.x,a.y),dir:new THREE.Vector2(a.dx,a.dy),val:a.val}:null});
+  s.tiles.forEach(function(t){var g=makeTile(t.a,t.b);g.position.set(t.x,Th/2,t.z);g.rotation.y=t.ry;groupTiles.add(g);chainObjs.push(g)});
+  S.hand=[s.my.map(function(t){return t.slice()}), Array.from({length:s.oppCount},function(){return [0,0]})];
+  S.yard=Array.from({length:s.yard},function(){return [0,0]});
+  S.turn=(s.turn===seat)?0:1; S.over=s.over; S.sel=-1; S.busy=false;
+  layoutHand(); layoutAI(); updHud(); wake();
+}
+window.__dom={snap:snapFor, render:renderSnap, S:S, chain:function(){return chainObjs.length},
+  play:function(idx,arm){myPlay(idx,arm)}, draw:function(){myDraw()},
+  legal:function(){var o=[];S.hand[0].forEach(function(t,i){canPlay(t).forEach(function(k){o.push({i:i,k:k,t:t})})});return o;},
+  net:function(){return {on:NET.on,host:NET.host,code:(window.Rooms&&Rooms.code)||null,players:(window.Rooms&&Rooms.players?Rooms.players.length:0)};}};
 window.__S=S;window.__dbg={cam,renderer,layoutHand,wake};
 </script></body></html>
