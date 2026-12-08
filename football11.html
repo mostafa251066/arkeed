@@ -628,11 +628,13 @@ function markOffside(p){
 }
 function checkOffside(p){
   if(phase!=='play'||!p.offT||T-p.offT>3.6)return false;
+  STAT.of=(STAT.of||0)+1;
   for(const q of players)q.offT=0;
   setPiece({type:'free',team:1-p.team,x:clamp(p.x,-HL+2,HL-2),z:clamp(p.z,-HW+1,HW-1),word:'تسلل'});
   return true;
 }
 function commitFoul(d,v){
+  STAT.fl=(STAT.fl||0)+1;
   const inBox=Math.abs(v.x)>HL-16.5&&Math.abs(v.z)<20.16;
   if(navigator.vibrate)try{navigator.vibrate(35)}catch(e){}
   if(inBox){const side=Math.sign(v.x)||1;setPiece({type:'pen',team:v.team,x:side*(HL-11),z:0,who:v})}
@@ -761,7 +763,7 @@ function updatePossession(dt){
         ball.owner=p;ball.kicker=p;ball.lastKick=T-.15;ball.touchTeam=p.team;
         p.kickCool=.12;o.kickCool=.4;
         if(checkOffside(p))return;
-      }else if(cs>2.2&&Math.random()<dt*.55){
+      }else if(cs>1.8&&Math.random()<dt*1.7){
         commitFoul(p,o);return;
       }
     }
@@ -771,7 +773,7 @@ function updatePossession(dt){
   for(const p of players){
     if(p.kickCool>0)continue;
     const r=p.role==='GK'?2.6:1.35;
-    const d=p.role==='GK'?Math.hypot((p.x-ball.x)*2.2,p.z-ball.z):Math.hypot(p.x-ball.x,p.z-ball.z);
+    const d=p.role==='GK'?Math.hypot((p.x-ball.x)*2.25,p.z-ball.z):Math.hypot(p.x-ball.x,p.z-ball.z);
     if(d<r&&ball.y<1.3&&d<bd){bd=d;best=p}
   }
   if(best){
@@ -826,7 +828,7 @@ function shootBall(p,power,aimx,aimz,ai){
   const ax=gx-p.x, az=gz-p.z, an=Math.hypot(ax,az)||1;
   if(!dx&&!dz){dx=ax;dz=az}
   else{const dn=Math.hypot(dx,dz)||1;dx=dx/dn*.72+ax/an*.28;dz=dz/dn*.72+az/an*.28}
-  const err=((ai?.088+.035*(1-power):.04+.022*(1-power))/Math.max(.85,(p.shot||1)))*(ai?1.12:1);   // his shot is the tight, hard one; AI keeps the old balance
+  const err=((ai?.112+.05*(1-power):.04+.022*(1-power))/Math.max(.85,(p.shot||1)))*(ai?1.12:1);   // his shot is the tight, hard one; AI keeps the old balance
   dx+=rnd(-err,err);dz+=rnd(-err,err);
   const pw=(ai?(13+21*Math.pow(power,.9))*.90:17+26*Math.pow(power,.82))*(p.shot||1);
   kick(p,dx,dz,pw, power>.5?2.0+3.4*power:.8+.9*power);
@@ -893,6 +895,7 @@ function gkAI(p,dt){
 }
 function aiDribble(p,dt){
   const gx=p.dir*HL;
+  p.shootT=Math.max(0,(p.shootT||0)-dt);
   const opp=nearestOpp(p);
   const od=opp?dist(p,opp):99;
   if(p.think<=0){
@@ -900,10 +903,10 @@ function aiDribble(p,dt){
     const dGoal=Math.hypot(gx-p.x,(0-p.z)*.5);
     const gk=players.find(o=>o.team!==p.team&&o.role==='GK');
     const gkOff=gk?Math.min(Math.abs(gk.z-POST*.8),Math.abs(gk.z+POST*.8)):2;
-    let pShoot=dGoal<12?.66:dGoal<18?.22:dGoal<25?.05:.015;
-    if(gkOff<1.4)pShoot+=.16;
-    if(od>3.2)pShoot+=.08;
-    if(Math.abs(p.z)<HW*.82&&Math.random()<pShoot){
+    let pShoot=dGoal<12?.24:dGoal<18?.04:dGoal<25?.006:.0025;
+    if(gkOff<1.4)pShoot+=.09;
+    if(od>3.2)pShoot+=.04;
+    if(p.shootT<=0&&Math.abs(p.z)<HW*.82&&Math.random()<pShoot){
       let blocked=false;
       if(dGoal>13){
         for(const o of opps(p)){
@@ -911,8 +914,10 @@ function aiDribble(p,dt){
           if(segDist(o.x,o.z,p.x,p.z,gx,0)<1.15){blocked=true;break}
         }
       }
-      if(!blocked){shootBall(p,rnd(.62,1),0,0,true);return}
+      if(!blocked){shootBall(p,rnd(.62,1),0,0,true);p.shootT=2.2;return}
+      p.shootT=rnd(.8,1.4);
     }
+    if(p.shootT<=0&&Math.abs(p.z)<HW*.82)p.shootT=rnd(.8,1.4);
     if(od<4.5){const t=bestPass(p,0,0);if(t){passTo(p,t);return}}
   }
   let ax=gx-p.x, az=-p.z*.35;
@@ -1346,7 +1351,7 @@ function hudNames(){
 }
 function startMatch(){
   HALF_LEN=halfMinutes*60;
-  score=[0,0];half=1;clockT=0;playerDir=1;kickoffTeam=0;human=null;STAT.sh=0;STAT.ps=0;
+  score=[0,0];half=1;clockT=0;playerDir=1;kickoffTeam=0;human=null;STAT.sh=0;STAT.ps=0;STAT.fl=0;STAT.of=0;
   applySquad();hudNames();
   elMenu.classList.remove('on');elHalf.classList.remove('on');elFinal.classList.remove('on');
   elSb.style.display='flex';radar.style.display='block';
@@ -1525,7 +1530,7 @@ if(qs.has('bench')){
     startMatch();
     let guard=0;
     while(phase!=='fulltime'&&guard<400000){tick(1/60);guard++}
-    res.push({s:score.slice(),sh:STAT.sh,ps:STAT.ps});
+    res.push({s:score.slice(),sh:STAT.sh,ps:STAT.ps,fl:STAT.fl||0,of:STAT.of||0});
   }
   window.__bench=res;
   console.log('BENCH '+JSON.stringify(res));
