@@ -1054,6 +1054,13 @@ function noiseBurst(dur,vol,freq){
   const g=AC.createGain(); g.gain.value=vol||.14;
   s.connect(f); f.connect(g); g.connect(AC.destination); s.start();
 }
+function stopEngine(){
+  if(!AC) return;
+  try{
+    if(eng){ eng.g.gain.setTargetAtTime(0, AC.currentTime, .05); }
+    if(skidNode){ skidNode.g.gain.setTargetAtTime(0, AC.currentTime, .05); }
+  }catch(e){}
+}
 function engineUpdate(spN, boost, drifting){
   if(!eng||!AC) return;
   const t=AC.currentTime;
@@ -1713,16 +1720,19 @@ function toast(txt){
    جريان السباق
    ========================================================= */
 function onPlayerLap(k){
-  const lapNow=k.lap;
   const t=raceTime-k.lapStart;
+  // حماية: لو عدّى خط البداية مرتين ورا بعض بسرعة (خبطة أو رجوع) دي مش لفة
+  if(t<8){ k.lap=Math.max(0,k.lap-1); return; }
+  const lapNow=k.lap;
   k.lapStart=raceTime;
-  if(lapNow>0 && t>5){ k.lapTimes.push(t); if(t<k.best) k.best=t; }
-  if(lapNow>=3){ finishRace(); return; }
+  k.lapTimes.push(t); if(t<k.best) k.best=t;
+  if(lapNow>=3 && k.lapTimes.length>=3){ finishRace(); return; }
   if(lapNow===2){ showMsg('آخر لفة!'); toast('آخر لفة — اجري بكل حاجة'); tone(880,.2,'triangle',.12,1200); }
   else { showMsg(arNum(lapNow+1)); toast('لفة '+arNum(lapNow+1)+' من ٣'); tone(660,.16,'triangle',.1,880); }
 }
 function finishRace(){
   if(finished) return;
+  if(!playerKart || playerKart.lapTimes.length<3) return;   // مش بنخلص قبل ما هو يخلص لقاته
   finished=true;
   state='done';
   const k=playerKart;
@@ -1735,6 +1745,7 @@ function finishRace(){
   $('rBest').textContent=isFinite(k.best)?fmtTime(k.best):'—';
   const sorted=[...karts].sort((a,b)=>b.prog-a.prog);
   $('rList').innerHTML=sorted.map((o,i)=>`<div class="r ${o.isPlayer?'me':''}"><i>${arNum(i+1)}</i><span>${o.ch.n}</span></div>`).join('');
+  stopEngine();
   tone(pos===1?880:520,.3,'triangle',.14,pos===1?1400:400);
   setTimeout(()=>{ $('hud').classList.remove('on'); $('res').classList.add('on'); },700);
 }
@@ -1865,6 +1876,7 @@ function checkOrient(){
 }
 function showSelect(){
   state='select';
+  stopEngine();
   $('sel').classList.add('on'); $('hud').classList.remove('on'); $('res').classList.remove('on');
   for(const k of karts){ k.mesh.visible=false; if(k.mesh.userData.drv) k.mesh.userData.drv.visible=false; }
 }
@@ -1905,6 +1917,7 @@ function loop(now){
     countT-=dt;
     for(const k of karts){ k.mesh.position.set(k.x,k.y,k.z); k.mesh.rotation.y=k.head; }
     updateCamera(dt);
+    updateHUD(dt);
     if(SKY_MESH) SKY_MESH.position.copy(camera.position);
     if(countT<=0){ state='race'; raceTime=0; for(const k of karts) k.lapStart=0; toast('حرّك الذراع الشمال — والغاز بيمشي لوحده'); }
   } else if(state==='race' || state==='done'){
