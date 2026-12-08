@@ -33,7 +33,13 @@ canvas#radar{position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(
 .flash{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:7;font-weight:800;font-size:min(15vw,74px);color:#fff;text-shadow:0 6px 24px rgba(0,0,0,.6),0 0 40px rgba(255,204,77,.6);opacity:0;transform:scale(.7);transition:opacity .16s,transform .16s}
 .flash.on{opacity:1;transform:scale(1)}
 .flash.small{font-size:min(9vw,42px)}
-.scr{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) 16px calc(10px + env(safe-area-inset-bottom));background:rgba(6,11,26,.84);backdrop-filter:blur(7px);text-align:center}
+.scr{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(8px + env(safe-area-inset-top)) 14px calc(8px + env(safe-area-inset-bottom));background:rgba(6,11,26,.84);backdrop-filter:blur(7px);text-align:center;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.mWrap{display:flex;flex-direction:column;align-items:center;width:100%;max-width:640px;flex:0 0 auto;margin:auto 0}
+.legend{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:8px}
+.lg{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:800;color:#cdd9f7;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);border-radius:11px;padding:3px 8px 3px 4px}
+.lg i{font-style:normal;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:rgba(10,18,36,.9);border:1.5px solid rgba(255,255,255,.4)}
+.lg i.tri{color:#3fc060}.lg i.sq{color:#ff6bcb}.lg i.cir{color:#ff5c5c}.lg i.cro{color:#5aa8ff}
+.lg.sw{color:#ffcc4d;border-color:rgba(255,204,77,.55)}
 .scr.on{display:flex}
 .mTitle{font-size:min(12vw,54px);font-weight:800;line-height:1;background:linear-gradient(180deg,#fff,#ffd964);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 14px rgba(255,181,32,.35))}
 .mSub{color:var(--dim);font-size:14px;font-weight:700;margin-top:2px}
@@ -58,15 +64,27 @@ canvas#radar{position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(
 .tpCell{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);border-radius:13px;padding:7px 4px;color:#fff;font-family:inherit;font-weight:800;font-size:11.5px;cursor:pointer}
 .tpCell.on{border-color:#ffcc4d;background:rgba(255,204,77,.18)}
 .tpCell canvas{width:38px;height:38px;display:block}
-#acts{position:fixed;right:14px;bottom:10px;width:168px;height:168px;z-index:6}
-.pb{position:absolute;width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(10,18,36,.55);color:#fff;font-family:inherit;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(3px)}
-.pb i{font-style:normal;font-size:23px;font-weight:800;line-height:1;pointer-events:none}
+#acts{position:fixed;right:12px;bottom:8px;width:168px;height:168px;z-index:6}
+.pb{position:absolute;width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.42);background:rgba(10,18,36,.72);color:#fff;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(3px);transition:transform .08s,background .08s}
+.pb i{font-style:normal;font-size:19px;font-weight:800;line-height:1;pointer-events:none}
+.pb b{font-size:9.5px;font-weight:800;line-height:1;letter-spacing:.2px;opacity:.92;pointer-events:none}
 .pb .tri{color:#3fc060}.pb .sq{color:#ff6bcb}.pb .cir{color:#ff5c5c}.pb .cro{color:#5aa8ff}
 .pb.on{border-color:#ffcc4d;transform:scale(.93)}
+.pb.hit{background:rgba(255,204,77,.92);border-color:#fff;transform:scale(.9)}
+.pb.hit i,.pb.hit b{color:#101728}
 #bSq{background:radial-gradient(circle,rgba(255,204,77,calc(var(--p,0)*.65)) 0%,rgba(10,18,36,.55) 72%)}
-#bTri{left:56px;top:0}#bSq{left:0;top:56px}#bCir{left:112px;top:56px}#bCro{left:56px;top:112px}
+#bTri{left:55px;top:0}#bSq{left:0;top:55px}#bCir{left:110px;top:55px}#bCro{left:55px;top:110px}
 #bSw{position:fixed;right:186px;bottom:8px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,204,77,.55);background:rgba(10,18,36,.55);color:#ffcc4d;font-family:inherit;font-weight:800;font-size:10.5px;z-index:6;cursor:pointer}
-@media (max-height:430px){.mTitle{font-size:30px}#start{margin-top:8px;padding:9px 30px;font-size:17px}.res{font-size:42px}.big2{font-size:30px}.hint{margin-top:6px;font-size:11px}}
+@media (max-height:470px){
+ .scr{justify-content:flex-start;padding:calc(5px + env(safe-area-inset-top)) 12px calc(5px + env(safe-area-inset-bottom))}
+ .mTitle{font-size:25px;line-height:1.14;padding-top:2px}.mSub{font-size:11px;margin-top:0}
+ .pickRow{margin-top:4px;gap:8px}.tcard{padding:3px 9px 3px 6px;font-size:12.5px;gap:6px;border-radius:11px}.tcard canvas{width:26px;height:26px}.tcard em{font-size:9px;padding:0 4px}.vs{font-size:11px}
+ .optRow{margin-top:5px;gap:5px}.optLbl{font-size:10.5px}.chip{font-size:11.5px;padding:3px 9px;border-radius:9px}
+ #start{margin-top:7px;padding:8px 34px;font-size:16px;border-radius:13px}
+ .legend{margin-top:6px;gap:5px}.lg{font-size:10px;padding:2px 7px 2px 3px}.lg i{width:17px;height:17px;font-size:10.5px}
+ .res{font-size:42px}.big2{font-size:26px}.hint{margin-top:5px;font-size:11px}
+ .tpGrid{gap:6px;margin-top:6px}.tpCell{padding:4px 3px;font-size:10.5px}.tpCell canvas{width:30px;height:30px}
+}
 </style></head>
 <body>
 <canvas id="c"></canvas>
@@ -81,14 +99,15 @@ canvas#radar{position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(
 </div>
 <div id="pad"><div id="padBase" class="off"><div id="padKnob"></div></div></div>
 <div id="acts">
-  <button class="pb" id="bTri" data-act="through" type="button" aria-label="بينية"><i class="tri">▲</i></button>
-  <button class="pb" id="bSq" data-act="shoot" type="button" aria-label="شوت"><i class="sq">■</i></button>
-  <button class="pb" id="bCir" data-act="lob" type="button" aria-label="لوب"><i class="cir">●</i></button>
-  <button class="pb" id="bCro" data-act="pass" type="button" aria-label="تمرير"><i class="cro">✕</i></button>
+  <button class="pb" id="bTri" data-act="through" type="button" aria-label="بينية"><i class="tri">▲</i><b>بينية</b></button>
+  <button class="pb" id="bSq" data-act="shoot" type="button" aria-label="شوت"><i class="sq">■</i><b>شوت</b></button>
+  <button class="pb" id="bCir" data-act="lob" type="button" aria-label="لوب"><i class="cir">●</i><b>لوب</b></button>
+  <button class="pb" id="bCro" data-act="pass" type="button" aria-label="باص"><i class="cro">✕</i><b>باص</b></button>
 </div>
 <button id="bSw" type="button" aria-label="بدّل اللاعب">بدّل</button>
 <div class="flash" id="flash"></div>
 <div class="scr on" id="menu">
+ <div class="mWrap">
   <div class="mTitle">كورة ١١</div>
   <div class="mSub" id="mSub">حداشر ضد حداشر · ملعب كامل</div>
   <div class="pickRow">
@@ -108,7 +127,15 @@ canvas#radar{position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(
     <button class="chip" data-form="4-2-3-1" type="button">4-2-3-1</button>
   </div>
   <button id="start" type="button">ابدأ الماتش</button>
-  <div class="hint">شمال: اسحب للحركة · يمين: ✕ تمرير · ■ شوت (امسك للقوة) · ▲ بينية · ● لوب · «بدّل» يغيّر اللاعب</div>
+  <div class="legend">
+    <span class="lg"><i class="cro">✕</i>باص</span>
+    <span class="lg"><i class="sq">■</i>شوت · امسك للقوة</span>
+    <span class="lg"><i class="tri">▲</i>بينية</span>
+    <span class="lg"><i class="cir">●</i>لوب</span>
+    <span class="lg sw">بدّل</span>
+    <span class="lg">النص الشمال: حركة</span>
+  </div>
+ </div>
 </div>
 <div class="scr" id="teamPick">
   <div class="big2" id="tpTitle">اختار فريقك</div>
@@ -327,28 +354,33 @@ function drawBadge(cv,club){
   x.restore();
 }
 let myClub=0, opClub=1, pickSlot=0;
+const _ch=(c,i)=>(c>>(16-8*i))&255;
+const _lum=c=>(_ch(c,0)*.299+_ch(c,1)*.587+_ch(c,2)*.114)/255;
+const _shade=(c,f)=>((Math.min(255,Math.round(_ch(c,0)*f))<<16)|(Math.min(255,Math.round(_ch(c,1)*f))<<8)|Math.min(255,Math.round(_ch(c,2)*f)));
 function clubKit(club,isGK){
-  if(isGK)return {shirt:club.gk,shorts:0x24304d,socks:club.gk};
-  const sh=club.shirt, sr=(sh>>16&255)/255, sg=(sh>>8&255)/255, sb=(sh&255)/255;
-  let shorts=club.shorts;
-  const pale=sr*.299+sg*.587+sb*.114>0.72;
-  if(pale&&shorts===sh)shorts=0x9fb0c9;
-  return {shirt:sh,shorts,socks:club.socks};
+  if(isGK)return {shirt:club.gk,shorts:0x24304d,socks:club.gk,sleeve:_shade(club.gk,.72)};
+  const shirt=club.shirt, second=club.shirt2;
+  const pale=_lum(shirt)>.62;
+  let shorts=club.shorts, socks=club.socks;
+  if(Math.abs(_lum(shorts)-_lum(shirt))<.18) shorts=pale?_shade(shirt,.84):(Math.abs(_lum(second)-_lum(shirt))>=.22?second:_shade(shirt,.58));
+  if(Math.abs(_lum(socks)-_lum(shorts))<.14) socks=(Math.abs(_lum(second)-_lum(shorts))>=.24?second:_shade(shorts,.5));
+  const sleeve=pale?_shade(shirt,.80):(Math.abs(_lum(second)-_lum(shirt))>=.22?second:_shade(shirt,.62));
+  return {shirt,shorts,socks,sleeve};
 }
 const SKIN=[0xe3b08a,0xd79b6a,0xc98d5e,0xa9714a,0xf0c9a4,0x8d5a3b];
 const HAIR=[0x1d130c,0x121218,0x2a1c10,0x4a3220,0x0c0c10,0x33220f];
 
 const PART_DEFS=[
-  {n:'torso',c:22,geo:()=>new THREE.CapsuleGeometry(.225,.33,4,10)},
-  {n:'chest',c:22,geo:()=>new THREE.SphereGeometry(.215,10,8)},
+  {n:'torso',c:22,geo:()=>new THREE.CapsuleGeometry(.235,.34,4,10)},
+  {n:'chest',c:22,geo:()=>new THREE.SphereGeometry(.232,12,9)},
   {n:'hips', c:22,geo:()=>new THREE.CapsuleGeometry(.17,.10,4,10)},
-  {n:'head', c:22,geo:()=>new THREE.SphereGeometry(.138,12,10)},
+  {n:'head', c:22,geo:()=>new THREE.SphereGeometry(.142,14,11)},
   {n:'hair', c:22,geo:()=>new THREE.SphereGeometry(.145,12,8,0,Math.PI*2,0,Math.PI*.46)},
-  {n:'thigh',c:44,geo:()=>new THREE.CapsuleGeometry(.086,.23,3,8)},
-  {n:'shin', c:44,geo:()=>new THREE.CapsuleGeometry(.072,.24,3,8)},
+  {n:'thigh',c:44,geo:()=>new THREE.CapsuleGeometry(.096,.245,3,8)},
+  {n:'shin', c:44,geo:()=>new THREE.CapsuleGeometry(.080,.25,3,8)},
   {n:'boot', c:44,geo:()=>new RoundedBoxGeometry(.11,.08,.25,1,.03)},
-  {n:'upper',c:44,geo:()=>new THREE.CapsuleGeometry(.066,.17,3,8)},
-  {n:'fore', c:44,geo:()=>new THREE.CapsuleGeometry(.05,.16,3,8)},
+  {n:'upper',c:44,geo:()=>new THREE.CapsuleGeometry(.074,.17,3,8)},
+  {n:'fore', c:44,geo:()=>new THREE.CapsuleGeometry(.057,.165,3,8)},
   {n:'hand', c:44,geo:()=>new THREE.SphereGeometry(.055,8,6)}
 ];
 const partMeshes={}, partSlots={};
@@ -411,7 +443,7 @@ function buildRig(p){
   CURSLOTS=null;
   for(const k in partMeshes) if(partMeshes[k].instanceColor) partMeshes[k].instanceColor.needsUpdate=true;
   p.rig=N;
-  root.scale.setScalar(1.02);
+  root.scale.setScalar(1.03+(((Math.round(p.x*3)+Math.round(p.z*5))%5)-2)*.012);
 }
 const shadowMesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5,1.5).rotateX(-Math.PI/2),
   new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}),22);
@@ -817,8 +849,8 @@ function updateCamera(dt){
   const bx=ballSmooth.x,bz=ballSmooth.z;
   let px,py,pz,lx,ly,lz,fov=42;
   if(camMode===0){
-    px=clamp(bx*.95,-40,40);py=9.4;pz=HW+9.5;
-    lx=clamp(bx,-44,44);ly=1.45;lz=clamp(bz*.68,-15,15);fov=31;
+    px=clamp(bx*.95,-40,40);py=10.9;pz=HW+12.6;
+    lx=clamp(bx,-44,44);ly=1.0;lz=clamp(bz*.6,-15,15);fov=34;
   }else if(camMode===1){
     px=clamp(bx*.7,-24,24);py=30;pz=HW+26;
     lx=clamp(bx*.85,-30,30);ly=0;lz=0;fov=44;
@@ -927,6 +959,7 @@ document.querySelectorAll('.pb[data-act]').forEach(b=>{
     if(pid===null||e.pointerId!==pid)return;
     const held=performance.now()-t0;pid=null;
     b.classList.remove('on');BTN.charging=null;
+    b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),240);
     if(kind==='shoot')b.style.setProperty('--p',0);
     if(!inPlay()||!human)return;
     const [wx,wz]=stickDir();
