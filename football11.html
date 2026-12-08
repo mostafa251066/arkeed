@@ -64,7 +64,8 @@ canvas#radar{position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(
 .tpCell{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);border-radius:13px;padding:7px 4px;color:#fff;font-family:inherit;font-weight:800;font-size:11.5px;cursor:pointer}
 .tpCell.on{border-color:#ffcc4d;background:rgba(255,204,77,.18)}
 .tpCell canvas{width:38px;height:38px;display:block}
-#acts{position:fixed;right:12px;bottom:8px;width:168px;height:168px;z-index:6}
+#acts{position:fixed;right:12px;bottom:8px;width:168px;height:168px;z-index:6;transition:opacity .12s}
+#acts.dim{opacity:.22}
 .pb{position:absolute;width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.42);background:rgba(10,18,36,.72);color:#fff;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(3px);transition:transform .08s,background .08s}
 .pb i{font-style:normal;font-size:19px;font-weight:800;line-height:1;pointer-events:none}
 .pb b{font-size:9.5px;font-weight:800;line-height:1;letter-spacing:.2px;opacity:.92;pointer-events:none}
@@ -850,6 +851,7 @@ function animateAll(dt){
 /* ================= camera ================= */
 let camMode=qs.has('cam')?clamp(parseInt(qs.get('cam'))||0,0,2):0;
 const camPos=new THREE.Vector3(0,22,54), camLook=new THREE.Vector3(0,0,0);
+const _proj=new THREE.Vector3();
 const ballSmooth={x:0,z:0};
 let basisR=new THREE.Vector3(1,0,0), basisF=new THREE.Vector3(0,0,-1);
 function updateCamera(dt){
@@ -862,8 +864,8 @@ function updateCamera(dt){
   const bx=ballSmooth.x,bz=ballSmooth.z;
   let px,py,pz,lx,ly,lz,fov=42;
   if(camMode===0){
-    px=clamp(bx*.95,-40,40);py=11.2;pz=HW+10.4;
-    lx=clamp(bx,-44,44);ly=.55;lz=clamp(bz*.6,-15,15);fov=34;
+    px=clamp(bx*.95+5.5,-40,40);py=11.2;pz=HW+10.4;
+    lx=clamp(bx+5.5,-44,44);ly=.55;lz=clamp(bz*.6,-15,15);fov=34;
   }else if(camMode===1){
     px=clamp(bx*.7,-24,24);py=30;pz=HW+26;
     lx=clamp(bx*.85,-30,30);ly=0;lz=0;fov=44;
@@ -879,6 +881,11 @@ function updateCamera(dt){
   camera.position.copy(camPos);
   camera.lookAt(camLook);
   if(Math.abs(camera.fov-fov)>.15){camera.fov+=(fov-camera.fov)*Math.min(1,dt*4);camera.updateProjectionMatrix()}
+  if(human&&elActs){
+    _proj.set(human.x,1.0,human.z).project(camera);
+    const sx=(_proj.x*.5+.5)*innerWidth, sy=(-_proj.y*.5+.5)*innerHeight;
+    elActs.classList.toggle('dim',sx>innerWidth-186&&sy>innerHeight-196);
+  }
   const r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);r.y=0;
   const f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);f.y=0;
   if(r.lengthSq()>1e-4)basisR.copy(r.normalize());
@@ -911,7 +918,7 @@ function drawRadar(){
 
 /* ================= touch input: left thumbstick + PlayStation buttons ================= */
 const elPadBase=document.getElementById('padBase'),elPadKnob=document.getElementById('padKnob');
-const elFlash=document.getElementById('flash'),elSb=document.getElementById('sb'),elSq=document.getElementById('bSq');
+const elFlash=document.getElementById('flash'),elSb=document.getElementById('sb'),elSq=document.getElementById('bSq'),elActs=document.getElementById('acts');
 const stick={id:null,ox:0,oy:0};
 const input={sx:0,sy:0,mag:0,sprint:false,charge:0};
 let kbActive=false;
