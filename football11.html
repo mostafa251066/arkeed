@@ -445,6 +445,15 @@ function buildRig(p){
   p.rig=N;
   root.scale.setScalar(1.03+(((Math.round(p.x*3)+Math.round(p.z*5))%5)-2)*.012);
 }
+const markGrp=new THREE.Group();
+const _mkMat=o=>new THREE.MeshBasicMaterial({color:o,transparent:true,opacity:.92,depthWrite:false,side:THREE.DoubleSide});
+const mkRing=new THREE.Mesh(new THREE.RingGeometry(.80,1.14,30).rotateX(-Math.PI/2),_mkMat(0xffcc4d));
+mkRing.position.y=.035;
+const mkIn=new THREE.Mesh(new THREE.RingGeometry(.34,.44,24).rotateX(-Math.PI/2),_mkMat(0xffffff));
+mkIn.material.opacity=.5;mkIn.position.y=.035;
+const mkPin=new THREE.Mesh(new THREE.ConeGeometry(.24,.42,4),_mkMat(0xffcc4d));
+mkPin.rotation.x=Math.PI;mkPin.position.y=2.62;
+markGrp.add(mkRing,mkIn,mkPin);markGrp.visible=false;scene.add(markGrp);
 const shadowMesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5,1.5).rotateX(-Math.PI/2),
   new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}),22);
 shadowMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);shadowMesh.frustumCulled=false;scene.add(shadowMesh);
@@ -844,13 +853,17 @@ const camPos=new THREE.Vector3(0,22,54), camLook=new THREE.Vector3(0,0,0);
 const ballSmooth={x:0,z:0};
 let basisR=new THREE.Vector3(1,0,0), basisF=new THREE.Vector3(0,0,-1);
 function updateCamera(dt){
+  if(human&&phase!=='menu'){markGrp.visible=true;markGrp.position.set(human.x,0,human.z);
+    mkPin.position.y=2.58+Math.sin(performance.now()*.0042)*.09;
+    mkRing.rotation.y+=dt*1.4;mkIn.rotation.y-=dt*2.2;}
+  else markGrp.visible=false;
   ballSmooth.x+=(ball.x-ballSmooth.x)*Math.min(1,dt*3.2);
   ballSmooth.z+=(ball.z-ballSmooth.z)*Math.min(1,dt*3.2);
   const bx=ballSmooth.x,bz=ballSmooth.z;
   let px,py,pz,lx,ly,lz,fov=42;
   if(camMode===0){
-    px=clamp(bx*.95,-40,40);py=13.6;pz=HW+12.9;
-    lx=clamp(bx,-44,44);ly=.15;lz=clamp(bz*.56,-15,15);fov=33;
+    px=clamp(bx*.95,-40,40);py=11.2;pz=HW+10.4;
+    lx=clamp(bx,-44,44);ly=.55;lz=clamp(bz*.6,-15,15);fov=34;
   }else if(camMode===1){
     px=clamp(bx*.7,-24,24);py=30;pz=HW+26;
     lx=clamp(bx*.85,-30,30);ly=0;lz=0;fov=44;
@@ -963,8 +976,8 @@ document.querySelectorAll('.pb[data-act]').forEach(b=>{
     if(kind==='shoot')b.style.setProperty('--p',0);
     if(!inPlay()||!human)return;
     const [wx,wz]=stickDir();
-    if(kind==='pass')tryPass(wx,wz,held>380);
-    else if(kind==='shoot')tryShoot(clamp((held-70)/620,.16,1),wx,wz);
+    if(kind==='pass')tryPass(wx,wz,held>290);
+    else if(kind==='shoot')tryShoot(clamp((held-55)/450,.16,1),wx,wz);
     else if(kind==='through')tryThrough(wx,wz);
     else tryLob(wx,wz,clamp((held-70)/620,.2,1));
   };
@@ -993,11 +1006,11 @@ addEventListener('keyup',e=>{
 /* ================= human ================= */
 function humanUpdate(dt){
   const p=human;if(!p)return;
-  const spd=input.mag<.1?0:(input.sprint?SPRINT:RUN*clamp(input.mag/.72,.5,1));
+  const spd=input.mag<.1?0:(input.sprint?SPRINT:RUN*clamp(input.mag/.72,.5,1))*1.06;
   const mx=basisR.x*input.sx+basisF.x*input.sy;
   const mz=basisR.z*input.sx+basisF.z*input.sy;
   const ml=Math.hypot(mx,mz)||1;
-  const a=1-Math.exp(-10.5*dt);
+  const a=1-Math.exp(-17*dt);
   p.vx+=((spd?mx/ml*spd:0)-p.vx)*a;
   p.vz+=((spd?mz/ml*spd:0)-p.vz)*a;
   if(spd>.2){p.aimx=mx/ml;p.aimz=mz/ml}
