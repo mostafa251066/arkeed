@@ -59,6 +59,8 @@
   .over .card{max-width:420px;width:100%;text-align:center}
   .hidden{display:none!important}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -77,6 +79,28 @@
       <div style="font-weight:700;margin-bottom:8px">أسماء اللاعبين</div>
       <div class="names" id="names"></div>
       <button class="primary" id="startBtn">ابدأ اللعب</button>
+    <div class="card" id="onlineCard" style="margin-top:12px">
+      <div style="font-weight:700;margin-bottom:8px">أونلاين — كل واحد على موبايله</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <input id="netName" maxlength="14" value="لاعب" placeholder="اسمك"
+               style="flex:1;min-width:140px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0d1428;color:#fff;text-align:center">
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="primary" id="netCreate" style="flex:1;min-width:130px">افتح غرفة</button>
+        <input id="netCode" inputmode="numeric" maxlength="5" placeholder="كود الغرفة"
+               style="flex:1;min-width:110px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0d1428;color:#fff;text-align:center;font-weight:700">
+        <button class="primary" id="netJoin" style="flex:1;min-width:110px">ادخل بالكود</button>
+      </div>
+      <div id="netStatus" style="margin-top:10px;font-size:14px;color:var(--muted)"></div>
+      <button class="primary hidden" id="netSolo" style="margin-top:8px;width:100%">العب من غير نت — نفس الموبايل</button>
+      <div id="netCodeShow" class="hidden" style="margin-top:10px;text-align:center">
+        <div style="font-size:12px;color:var(--muted)">الكود اللي تقوله لصحابك</div>
+        <div id="netCodeBig" style="font-size:34px;font-weight:800;letter-spacing:6px"></div>
+      </div>
+      <div id="netPlayers" style="margin-top:8px;font-size:14px"></div>
+      <button class="primary hidden" id="netStart" style="margin-top:10px">ابدأ اللعب أونلاين</button>
+    </div>
+
     </div>
   </section>
 
@@ -246,6 +270,7 @@
     var cur=state.players[state.turn];
     if(cur){ $("turnDot").style.background=cur.color; $("turnName").textContent="دور "+cur.name; }
     $("msg").textContent=state.msg||"";
+    syncOut();
   }
 
   // ---- rules ----
@@ -357,6 +382,10 @@
 
   function tapToken(pi,ti){
     if(state.phase!=="playing") return;
+    if(NET.on && !NET.host){
+      if(pi!==mySeat()) return;
+      Rooms.send({k:"mv",ti:ti}); return;
+    }
     if(!state.movable.length) return;
     var mv=state.movable.filter(function(m){return m.pi===pi&&m.ti===ti;})[0];
     if(!mv) return;
@@ -406,11 +435,105 @@
   $("startBtn").addEventListener("click",function(){
     start(Array.prototype.map.call($("names").querySelectorAll("input"),function(i){return i.value;}));
   });
-  $("rollBtn").addEventListener("click",function(){ roll(0); });
+  $("rollBtn").addEventListener("click",function(){
+    if(NET.on && !NET.host){ if(state.turn!==mySeat()) return; $("rollBtn").disabled=true; Rooms.send({k:"roll"}); return; }
+    roll(0);
+  });
   $("restart").addEventListener("click",function(){ location.reload(); });
   $("overBtn").addEventListener("click",function(){ location.reload(); });
 
   buildBoard();
+
+
+  // ================= أونلاين =================
+  var NET={on:false,host:false,seat:0};
+  function snapshot(){
+    return {phase:state.phase,turn:state.turn,dice:state.dice,sixes:state.sixes,msg:state.msg,
+      movable:state.movable,players:state.players.map(function(p){return {name:p.name,color:p.color,tokens:p.tokens.map(function(t){return t.pos;})};})};
+  }
+  function applySnap(s){
+    state.phase=s.phase; state.turn=s.turn; state.dice=s.dice; state.sixes=s.sixes;
+    state.msg=s.msg||""; state.movable=s.movable||[]; state.busy=false;
+    state.players=s.players.map(function(p){return {name:p.name,color:p.color,tokens:p.tokens.map(function(pos){return {pos:pos};})};});
+    $("dice").textContent = s.dice?String(s.dice):"–";
+    render();
+    if(s.phase==="won"){
+      var w=state.players.filter(function(p){return p.tokens.every(function(t){return t.pos===FINISH;});})[0]||state.players[state.turn];
+      $("overTitle").textContent=w.name+" كسب!";
+      $("overTitle").style.color=w.color;
+      $("overBody").textContent="وصّل الأربع قطع للنص.";
+      $("over").classList.remove("hidden");
+      $("rollBtn").disabled=true;
+    }
+    $("rollBtn").disabled = !(state.phase==="playing" && state.turn===mySeat() && !state.movable.length);
+  }
+  function syncOut(){ if(NET.on && NET.host) Rooms.send({k:"st",s:snapshot()}); }
+  function seatOf(peerId){
+    var list=Rooms.players||[];
+    for(var i=0;i<list.length;i++) if(list[i].id===peerId) return i;
+    return -1;
+  }
+  function mySeat(){ return NET.host?0:seatOf(Rooms.myId); }
+  function netMsg(txt,bad){ var el=$("netStatus"); el.textContent=txt||""; el.style.color=bad?"#ff8a80":"var(--muted)";
+    if(bad&&txt) $("netSolo").classList.remove("hidden"); }
+  function showPlayers(list){
+    var box=$("netPlayers"); if(!box) return;
+    box.innerHTML=(list||[]).map(function(p,i){
+      return '<div style="display:flex;gap:6px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:'+COLORS[i%4]+'"></span>'+p.name+(p.host?' (المضيف)':'')+'</div>';
+    }).join("");
+    var canStart=(list||[]).length>=2;
+    $("netStart").classList.toggle("hidden", !(NET.host && canStart));
+  }
+  function onlineStart(names){
+    NET.on=true; NET.host=true; NET.seat=0;
+    $("onlineCard").classList.add("hidden");
+    start(names);
+    $("netStatus").textContent="";
+  }
+  function wireRooms(){
+    $("netCreate").addEventListener("click",function(){
+      netMsg("بجهّز الغرفة...");
+      Rooms.create({name:(($("netName").value||"").trim()||"المضيف"),maxPlayers:4,
+        onStatus:function(st,txt){ if(st==="lobby"){ netMsg("الغرفة جاهزة — ابعت الكود لصحابك"); $("netCodeShow").classList.remove("hidden"); $("netCodeBig").textContent=Rooms.code; } else if(txt) netMsg(txt, st==="failed"); },
+        onError:function(m){ netMsg(m,true); },
+        onPlayers:function(list){ showPlayers(list); },
+        onMessage:function(m,role,pid){
+          if(m && m.t==="g" && m.d && pid){
+            var seat=seatOf(pid);
+            if(seat<0) return;
+            if(m.d.k==="roll" && state.phase==="playing" && state.turn===seat) roll(0);
+            else if(m.d.k==="mv" && state.phase==="playing" && state.turn===seat) tapToken(seat, m.d.ti);
+          }
+        }
+      });
+    });
+    $("netJoin").addEventListener("click",function(){
+      var code=$("netCode").value.replace(/\D/g,"");
+      if(code.length<4){ netMsg("اكتب الكود الأول",true); return; }
+      netMsg("بدخل الغرفة...");
+      Rooms.join({code:code,name:(($("netName").value||"").trim()||"لاعب"),onStatus:function(st,txt){
+          if(st==="lobby") netMsg("داخل الغرفة — مستنيين المضيف يبدأ");
+          else if(txt) netMsg(txt, st==="failed");
+        },
+        onError:function(m){ netMsg(m,true); },
+        onPlayers:function(list){ showPlayers(list); },
+        onStart:function(){ NET.on=true; NET.host=false; $("setup").classList.add("hidden"); $("game").classList.remove("hidden"); netMsg(""); },
+        onMessage:function(m){ if(m.t==="g" && m.d && m.d.k==="st") applySnap(m.d.s); },
+        onClosed:function(m){ netMsg(m||"الاتصال اتقطع",true); }
+      });
+    });
+    $("netStart").addEventListener("click",function(){
+      var names=(Rooms.players||[]).map(function(p){return p.name;});
+      while(names.length<2) names.push("لاعب "+(names.length+1));
+      Rooms.start({t0:Date.now()});
+      onlineStart(names);
+    });
+  }
+  $("netSolo").addEventListener("click",function(){
+    $("onlineCard").classList.add("hidden");
+    start(Array.prototype.map.call($("names").querySelectorAll("input"),function(i){return i.value;}));
+  });
+  wireRooms();
 
   window.Ludo={
     state:function(){return {phase:state.phase,turn:state.turn,dice:state.dice,busy:state.busy,sixes:state.sixes,
@@ -419,7 +542,8 @@
     start:start, roll:function(v){roll(v);}, tap:tapToken,
     legal:function(pi,d){return legalMoves(pi,d);},
     set:function(pi,ti,pos){ state.players[pi].tokens[ti].pos=pos; render(); },
-    abs:function(pi,pos){ return absSquare(pi,pos); }
+    abs:function(pi,pos){ return absSquare(pi,pos); },
+    net:function(){ return {on:NET.on,host:NET.host,seat:mySeat(),code:Rooms.code,status:Rooms.status,players:(Rooms.players||[]).length}; }
   };
 })();
 </script>
