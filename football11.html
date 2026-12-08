@@ -286,14 +286,14 @@ function crowdTex(c1,c2){
 function stand(len,c1,c2){
   const gr=new THREE.Group();
   bake(new THREE.BoxGeometry(len,2.4,20),0x5d6d84,0,1.2,-9);
-  bake(new THREE.BoxGeometry(len,15,1.2),0x54637c,0,7.5,-16.5);
-  bake(new THREE.BoxGeometry(len+2,.9,21),0x8b9cb4,0,20.4,-8.6);
+  bake(new THREE.BoxGeometry(len,10.5,1.2),0x54637c,0,5.2,-16.5);
+  bake(new THREE.BoxGeometry(len+2,.9,21),0x8b9cb4,0,14.6,-8.6);
   bake(new THREE.BoxGeometry(len,1.2,1.2),0xdfe8f5,0,19.9,.3);
   bake(new THREE.PlaneGeometry(len,1.7),0x1d3557,0,.85,.6);
   bake(new THREE.PlaneGeometry(len,.42),0x3aa8c9,0,1.9,.62);
   gr.add(mergeBucket());
-  const seats=new THREE.Mesh(new THREE.PlaneGeometry(len,16),new THREE.MeshBasicMaterial({map:crowdTex(c1,c2)}));
-  seats.position.set(0,10.2,-7.2);seats.rotation.x=-.64;gr.add(seats);
+  const seats=new THREE.Mesh(new THREE.PlaneGeometry(len,11.6),new THREE.MeshBasicMaterial({map:crowdTex(c1,c2)}));
+  seats.position.set(0,7.3,-7.2);seats.rotation.x=-.64;gr.add(seats);
   return gr}
 const sA=stand(120,'#3aa0f0','#ffffff');sA.position.set(0,0,-HW-12);scene.add(sA);
 const sB=stand(120,'#ff4d6d','#ffffff');sB.position.set(0,0,HW+12);sB.rotation.y=Math.PI;scene.add(sB);
@@ -849,8 +849,8 @@ function updateCamera(dt){
   const bx=ballSmooth.x,bz=ballSmooth.z;
   let px,py,pz,lx,ly,lz,fov=42;
   if(camMode===0){
-    px=clamp(bx*.95,-40,40);py=10.9;pz=HW+12.6;
-    lx=clamp(bx,-44,44);ly=1.0;lz=clamp(bz*.6,-15,15);fov=34;
+    px=clamp(bx*.95,-40,40);py=10.6;pz=HW+12.6;
+    lx=clamp(bx,-44,44);ly=1.35;lz=clamp(bz*.6,-15,15);fov=33;
   }else if(camMode===1){
     px=clamp(bx*.7,-24,24);py=30;pz=HW+26;
     lx=clamp(bx*.85,-30,30);ly=0;lz=0;fov=44;
