@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#0d1b2a;color:#3b2a52;
+html,body{margin:0;height:var(--vvh,100%);overflow:hidden;background:#0d1b2a;color:#3b2a52;
   font-family:"Baloo Bhaijaan 2","Noto Sans Arabic",system-ui,-apple-system,Tahoma,sans-serif;
   touch-action:none;overscroll-behavior:none;position:fixed;inset:0}
 canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
@@ -103,6 +103,12 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
 #nitrobar{width:86px;height:9px;border-radius:99px;background:rgba(255,255,255,.35);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.25)}
 #nitrobar i{display:block;height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#4cc9f0,#7af5c0)}
 #nitrobar.full i{background:linear-gradient(90deg,#ffd23f,#ff9d3f)}
+#ibadge{display:flex;align-items:center;gap:7px;padding:3px 11px 3px 7px;border-radius:16px;
+  background:rgba(255,255,255,.96);box-shadow:0 3px 0 rgba(200,190,172,.9),0 8px 20px rgba(60,40,90,.16);
+  opacity:0;transform:translateY(7px) scale(.85);transition:opacity .16s,transform .16s;pointer-events:none}
+#ibadge.on{opacity:1;transform:none}
+#ibadge span{font-size:27px;line-height:1;display:block}
+#ibadge small{font-size:11px;font-weight:800;color:#4a3a63;white-space:nowrap}
 #gift{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));
   background:rgba(255,255,255,.94);border-radius:14px;padding:2px 12px;font-size:11.5px;font-weight:800;color:#3b2a52;
   box-shadow:0 2px 0 rgba(220,212,198,.9);opacity:0;transition:opacity .2s}
@@ -187,6 +193,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
   <div id="stick"><div class="ring"></div><div id="knob"></div></div>
   <div id="nitrow"><div id="nitrobar"><i id="nitrofill"></i></div></div>
   <div id="padR">
+    <div id="ibadge"><span id="iic">💣</span><small id="inm">قنبلة</small></div>
     <div class="rrow">
       <button class="btn tbtn" id="tFwd"><span class="ar">▲</span><span class="lb">قدام</span></button>
       <button class="btn tbtn" id="tBack"><span class="ar">▼</span><span class="lb">ورا</span></button>
@@ -390,7 +397,7 @@ TX.asphalt.repeat.set(2,1);
     fragmentShader:`varying float h; uniform vec3 top; uniform vec3 hor;
       void main(){ float t = clamp(h*1.5+.18,0.,1.); vec3 c = mix(hor, top, pow(t,.85)); gl_FragColor = vec4(c,1.); }`
   });
-  scene.add(new THREE.Mesh(geo, mat));
+  var SKY_MESH=new THREE.Mesh(geo, mat); scene.add(SKY_MESH);
   // شمس
   const sc=cnv(128,128),sx=sc.getContext('2d');
   const g=sx.createRadialGradient(64,64,4,64,64,64);
@@ -421,7 +428,7 @@ TX.asphalt.repeat.set(2,1);
 /* =========================================================
    المضمار — محافظات مصر
    ========================================================= */
-const HW = 6.6;            // نصف عرض الأسفلت
+const HW = 7.7;            // نصف عرض الأسفلت
 const KERB = 1.1;
 const WALL = HW + 3.4;     // مكان الحواجز
 const CTRL = [
@@ -851,11 +858,11 @@ const PADS=[];
   const mat=new THREE.MeshBasicMaterial({map:TX.arrow, transparent:true, opacity:.9, side:THREE.DoubleSide, depthWrite:false});
   for(const f of [0.075,0.465,0.815]){
     const i=fIdx(f), pt=P[i], tg=TG[i];
-    const m=new THREE.Mesh(new THREE.PlaneGeometry(4.4,7), mat);
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(5.8,8), mat);
     m.position.set(pt.x, pt.y+0.07, pt.z);
     m.rotation.set(-Math.PI/2,0,-Math.atan2(tg.x,tg.z)+Math.PI);
     world.add(m);
-    PADS.push({i, x:pt.x, z:pt.z, r:4.0});
+    PADS.push({i, x:pt.x, z:pt.z, r:5.0});
   }
 }
 /* =========================================================
@@ -1080,7 +1087,7 @@ function makeKartState(ch, isPlayer, slot){
     drift:false, driftHold:0, driftT:0, nitro:isPlayer?38:0, boost:0,
     lap:0, idx:2, prevIdx:2, prog:0, fin:null, lapStart:0, best:Infinity, lapTimes:[],
     surf:0, lat:0, aiOff:(Math.random()-.5)*2.2, skill:0.9+Math.random()*0.12, hitT:0, wheelSpin:0,
-    item:null, spinT:0, aiThrowT:0
+    item:null, spinT:0, spinDur:0.62, spinLock:0, aiThrowT:0
   };
 }
 function placeKart(k, i, lat){
@@ -1128,13 +1135,19 @@ function stepKart(k, dt){
   const surfDrag = k.surf===0?0:(k.surf===1?0.5:2.4);
 
   // دوار بعد خبطة
+  if(k.spinLock>0) k.spinLock=Math.max(0,k.spinLock-dt);
   if(k.spinT>0){
-    k.spinT-=dt;
-    k.head += 9.5*dt;
-    k.vF *= (1-1.9*dt);
-    if(k.vF<0) k.vF=0;
-    k.vL*=0.9;
-    if(k.isPlayer && Math.random()<0.5) emit(spark,3,k.x,k.y+1,k.z,3,1.6,.3);
+    k.spinT=Math.max(0,k.spinT-dt);
+    if(k.spinT>0){
+      k.head += 7.0*dt;
+      k.vF *= (1-2.1*dt);
+      if(k.vF<0) k.vF=0;
+      k.vL*=0.9;
+      if(k.isPlayer && Math.random()<0.5) emit(spark,3,k.x,k.y+1,k.z,3,1.6,.3);
+    } else {
+      k.spinT=0; k.spinLock=Math.max(k.spinLock,0.9);
+      if(k.isPlayer){ shakeT=Math.max(shakeT,.12); }
+    }
   }
   // صندوق هدايا
   if(!k.item && k.spinT<=0){
@@ -1182,15 +1195,15 @@ function stepKart(k, dt){
   if(k.vF<0) k.vF=0;
 
   // توجيه
-  k.steer = approach(k.steer, k.spinT>0?0:ctrl.steer, 15, dt);
+  k.steer = approach(k.steer, k.spinT>0?0:ctrl.steer, 20, dt);
   const spN=clamp(k.vF/p.vmax,0,1.4);
-  const turn=p.steer*(1-0.44*Math.min(1,spN))*(k.drift?1.3:1);
+  const turn=p.steer*1.14*(1-0.24*Math.min(1,spN))*(k.drift?1.3:1);
   k.head -= k.steer*turn*dt*clamp(k.vF/2.5,0,1);
 
   // انزلاق جانبي
-  const grip=p.grip*surfGrip*(k.drift?0.42:1);
+  const grip=p.grip*1.22*surfGrip*(k.drift?0.42:1);
   k.vL *= Math.exp(-grip*dt);
-  k.vL -= k.steer*k.vF*(k.drift?0.62:0.2)*dt;
+  k.vL -= k.steer*k.vF*(k.drift?0.62:0.13)*dt;
   k.vL = clamp(k.vL, -14, 14);
 
   const fx=Math.sin(k.head), fz=Math.cos(k.head);
@@ -1230,7 +1243,7 @@ function stepKart(k, dt){
   if(k.lastIdx!==undefined){
     const d=progIdx-k.lastIdx;
     if(d < -N*0.6){ k.lap++; if(k.isPlayer) onPlayerLap(k); }
-    else if(d > N*0.6){ k.lap--; }
+    else if(d > N*0.6){ if(k.lap>1) k.lap--; }
   }
   k.lastIdx=progIdx;
   k.prog = k.lap*N + k.idx + (k.lat<0?0:0);
@@ -1241,7 +1254,8 @@ function stepKart(k, dt){
   for(const w of u.wheels){ w.spin.rotation.x = -k.wheelSpin; if(!w.rear) w.pivot.rotation.y = -k.steer*0.42; }
   k.mesh.position.set(k.x,k.y,k.z);
   k.mesh.rotation.y = k.head;
-  k.mesh.rotation.z = -k.steer*0.05*clamp(spN,0,1) - k.vL*0.012;
+  const rollA = k.spinT>0 ? (1-k.spinT/Math.max(k.spinDur,0.001))*Math.PI*2 : 0;
+  k.mesh.rotation.z = rollA - k.steer*0.05*clamp(spN,0,1) - k.vL*0.012;
   k.mesh.rotation.x = clamp(k.vF*0.0006,0,0.03);
 
   // غبار وإشراقات
@@ -1352,6 +1366,12 @@ const ITEM_DEFS={
   crate: {name:'صندوق متفجر', icon:'📦', hex:0xef6b1f, hint:'بيقع ورا ويفرقع'},
   nitro: {name:'نيترو', icon:'⚡', hex:0x4cc9f0, hint:'انطلاقة سريعة'},
 };
+const ITEM_SVG={
+  rocket:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2c3.5 2.6 5 6.4 5 10l-2.2 3.2h-5.6L7 12c0-3.6 1.5-7.4 5-10z" fill="#ff5d8f"/><circle cx="12" cy="9" r="2.1" fill="#fff"/><path d="M9.2 15.2 7.6 21l4.4-2.4L16.4 21l-1.6-5.8z" fill="#ffb703"/></svg>',
+  bomb:'<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="11" cy="14" r="7" fill="#3a3348"/><circle cx="8.6" cy="11.6" r="2" fill="#6b6480"/><path d="M15 7.4c1.2-1.6 2.8-2 4.2-1.4" stroke="#8c7a5a" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="19.6" cy="5.4" r="1.6" fill="#ffb703"/></svg>',
+  crate:'<svg viewBox="0 0 24 24" width="26" height="26"><rect x="3.5" y="5.5" width="17" height="14" rx="2.2" fill="#ef6b1f"/><path d="M3.5 10h17M12 5.5v14" stroke="#ffd8b0" stroke-width="1.6"/><rect x="9.6" y="3.2" width="4.8" height="4.6" rx="1" fill="#ffd23f"/></svg>',
+  nitro:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M13.6 2 5 14h5.2l-1.4 8L18 9.6h-5.4z" fill="#4cc9f0"/></svg>'
+};
 const BOXES=[];
 const shots=[];
 const booms=[];
@@ -1443,8 +1463,10 @@ function boomAt(x,y,z,scale){
   for(let i=0;i<14;i++) emit(spark,5,x,y,z,7,3,.5);
 }
 function hitKart(k, kind){
-  if(k.spinT>0.5) return;
-  k.spinT = kind==='bomb'?1.25:1.5;
+  // لازم دايماً ترجع: مفيش خبطة بتمد خبطة شغالة، وفيه تهدئة بعد كل خبطة
+  if(k.spinT>0 || k.spinLock>0) return;
+  const dur = kind==='bomb'?0.55:0.62;
+  k.spinDur=dur; k.spinT=dur; k.spinLock=dur+1.15;
   k.vF*=0.32; k.vL+=(Math.random()-.5)*7; k.boost=0;
   k.item = Math.random()<0.35?null:k.item;
   if(k.isPlayer){ shakeT=.4; shakeAmp=.55; }
@@ -1660,11 +1682,11 @@ function updateHUD(dt){
   $('nitbtn').classList.toggle('ready',k.nitro>96);
   $('boosts').classList.toggle('on', k.boost>0);
   const g=$('gift'), has=!!k.item;
-  if(has){
-    const d=ITEM_DEFS[k.item];
-    g.textContent=d.icon+' معاك '+d.name+' — ارميه قدام أو ورا';
-  }
+  if(has) g.textContent='ارميه قدام أو ورا';
   g.classList.toggle('on', has);
+  const ib=$('ibadge');
+  if(has){ const d=ITEM_DEFS[k.item]; $('iic').innerHTML=ITEM_SVG[k.item]||d.icon; $('inm').textContent=d.name; }
+  ib.classList.toggle('on', has);
   $('tFwd').classList.toggle('armed', has);
   $('tBack').classList.toggle('armed', has);
   drawMinimap();
@@ -1805,7 +1827,26 @@ function buildPicker(){
   qb.textContent = QUALITY==='high'?'جرافيك: عالي':'جرافيك: خفيف';
   qb.addEventListener('click',()=>{ location.search='?q='+(QUALITY==='high'?'low':'high'); });
 }
+function fitViewport(){
+  const vv=window.visualViewport;
+  const h=Math.round(vv?vv.height:(window.innerHeight||0));
+  if(h>0) document.documentElement.style.setProperty('--vvh', h+'px');
+}
+fitViewport();
+window.addEventListener('resize',fitViewport);
+window.addEventListener('orientationchange',()=>setTimeout(fitViewport,120));
+if(window.visualViewport){
+  visualViewport.addEventListener('resize',fitViewport);
+  visualViewport.addEventListener('scroll',fitViewport);
+}
 async function goLandscape(){
+  const el=document.documentElement;
+  try{
+    if(el.requestFullscreen) await el.requestFullscreen({navigationUI:'hide'});
+    else if(el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+    else if(el.webkitEnterFullscreen) await el.webkitEnterFullscreen();
+  }catch(e){}
+  setTimeout(fitViewport,80);
   try{ if(document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({navigationUI:'hide'}); }catch(e){}
   try{ if(screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); }catch(e){}
 }
@@ -1856,6 +1897,7 @@ function loop(now){
     countT-=dt;
     for(const k of karts){ k.mesh.position.set(k.x,k.y,k.z); k.mesh.rotation.y=k.head; }
     updateCamera(dt);
+    if(SKY_MESH) SKY_MESH.position.copy(camera.position);
     if(countT<=0){ state='race'; raceTime=0; for(const k of karts) k.lapStart=0; toast('حرّك الذراع الشمال — والغاز بيمشي لوحده'); }
   } else if(state==='race' || state==='done'){
     if(window.__g && window.__g.auto && playerKart){
@@ -1889,6 +1931,7 @@ function loop(now){
     }
     stepParticles(dt);
     updateCamera(dt);
+    if(SKY_MESH) SKY_MESH.position.copy(camera.position);
     for(const k of karts){
       const d=k.mesh.userData.drv;
       if(!d) continue;
@@ -1934,9 +1977,11 @@ setTimeout(()=>{ $('load').classList.add('gone'); },400);
 requestAnimationFrame(loop);
 document.addEventListener('touchmove',e=>{ if(e.touches.length>1) e.preventDefault(); },{passive:false});
 
-window.__g={get state(){return state}, get karts(){return karts}, get player(){return playerKart},
+window.__g={get state(){return state},
+ get karts(){return karts}, get player(){return playerKart},
   get fps(){return fpsV}, start:startRace, chars:CHARS, boxes:BOXES, shots,
   throw:dir=>throwItem(playerKart,dir), give:kind=>{ if(playerKart){ playerKart.item=kind; } },
+  hit:(kind)=>hitKart(playerKart,kind||'bomb'),
   info:()=>({calls:renderer.info.render.calls, tris:renderer.info.render.triangles,
              geo:renderer.info.memory.geometries, tex:renderer.info.memory.textures}),
   snap:()=>{ if(playerKart) return {x:+playerKart.x.toFixed(1),z:+playerKart.z.toFixed(1),
