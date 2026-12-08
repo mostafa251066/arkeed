@@ -1182,7 +1182,7 @@ function stepPlay(dt){
   separate();
   updateBall(dt);
   updatePossession(dt);
-  if(!human||human.team!==0)pickHuman();
+  if(!human||human.team!==0||!ball.owner||ball.owner.team!==0)pickHuman();
 }
 const WARP=Math.max(1,Math.min(30,parseInt(qs.get('warp')||'1')||1));
 function tick(dt){
