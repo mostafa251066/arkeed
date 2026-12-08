@@ -1066,44 +1066,66 @@ function stepParticles(dt){
 /* =========================================================
    الصوت
    ========================================================= */
-let AC=null, eng=null, skidNode=null, muted=false;
+let AC=null, eng=null, skidNode=null, muted=false, master=null, comp=null, analyser=null, anaBuf=null;
+const SFX=1.9;                 // مضاعف المؤثرات فوق المكسب الأصلي
 function audioInit(){
-  if(AC) { if(AC.state==='suspended') AC.resume(); return; }
+  if(AC){ if(AC.state==='suspended') AC.resume(); return; }
   try{
     AC = new (window.AudioContext||window.webkitAudioContext)();
-    const o=AC.createOscillator(), f=AC.createBiquadFilter(), g=AC.createGain();
-    o.type='sawtooth'; o.frequency.value=60;
-    f.type='lowpass'; f.frequency.value=900; f.Q.value=6;
-    g.gain.value=0; o.connect(f); f.connect(g); g.connect(AC.destination); o.start();
-    eng={o,f,g};
+    // ناقل رئيسي + ضاغط: بيرفع المستوى من غير ما الصوت يقطع
+    master=AC.createGain(); master.gain.value=1.0;
+    comp=AC.createDynamicsCompressor();
+    comp.threshold.value=-13; comp.knee.value=14; comp.ratio.value=3.6;
+    comp.attack.value=0.004; comp.release.value=0.18;
+    analyser=AC.createAnalyser(); analyser.fftSize=1024; anaBuf=new Float32Array(analyser.fftSize);
+    master.connect(comp); comp.connect(analyser); analyser.connect(AC.destination);
+
+    // صوت الموتور: موجتين (ساو + سكوير) عشان يبقى أتخن ومسموع
+    const o=AC.createOscillator(), o2=AC.createOscillator(), f=AC.createBiquadFilter(), g=AC.createGain();
+    o.type='sawtooth'; o.frequency.value=62;
+    o2.type='square';  o2.frequency.value=124;
+    f.type='lowpass'; f.frequency.value=900; f.Q.value=5;
+    g.gain.value=0;
+    o.connect(f); o2.connect(f); f.connect(g); g.connect(master); o.start(); o2.start();
+    eng={o,o2,f,g};
     // ضوضاء الانزلاق
     const len=AC.sampleRate*1.2, buf=AC.createBuffer(1,len,AC.sampleRate), d=buf.getChannelData(0);
     for(let i=0;i<len;i++) d[i]=(Math.random()*2-1);
     const src=AC.createBufferSource(); src.buffer=buf; src.loop=true;
     const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=2100; bp.Q.value=1.1;
     const sg=AC.createGain(); sg.gain.value=0;
-    src.connect(bp); bp.connect(sg); sg.connect(AC.destination); src.start();
+    src.connect(bp); bp.connect(sg); sg.connect(master); src.start();
     skidNode={g:sg};
+    if(AC.state==='suspended') AC.resume();
   }catch(e){ AC=null; }
 }
+function unlockAudio(){ audioInit(); if(AC&&AC.state==='suspended') AC.resume(); }
+['pointerdown','touchstart','keydown'].forEach(function(ev){
+  window.addEventListener(ev, function once(){ unlockAudio(); window.removeEventListener(ev, once); }, {passive:true});
+});
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) unlockAudio(); });
+
 function tone(freq, dur, type, vol, slide){
   if(!AC||muted) return;
+  if(AC.state==='suspended') AC.resume();
   const t=AC.currentTime, o=AC.createOscillator(), g=AC.createGain();
   o.type=type||'sine'; o.frequency.setValueAtTime(freq,t);
   if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(30,slide), t+dur);
+  const peak=Math.min(0.85,(vol||.12)*SFX);
   g.gain.setValueAtTime(0.0001,t);
-  g.gain.exponentialRampToValueAtTime(vol||.12, t+0.012);
+  g.gain.exponentialRampToValueAtTime(peak, t+0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
-  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+dur+.03);
+  o.connect(g); g.connect(master||AC.destination); o.start(t); o.stop(t+dur+.03);
 }
 function noiseBurst(dur,vol,freq){
   if(!AC||muted) return;
+  if(AC.state==='suspended') AC.resume();
   const len=Math.max(1,(AC.sampleRate*dur)|0), buf=AC.createBuffer(1,len,AC.sampleRate), d=buf.getChannelData(0);
   for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
   const s=AC.createBufferSource(); s.buffer=buf;
   const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq||900; f.Q.value=.8;
-  const g=AC.createGain(); g.gain.value=vol||.14;
-  s.connect(f); f.connect(g); g.connect(AC.destination); s.start();
+  const g=AC.createGain(); g.gain.value=Math.min(0.85,(vol||.14)*SFX);
+  s.connect(f); f.connect(g); g.connect(master||AC.destination); s.start();
 }
 function stopEngine(){
   if(!AC) return;
@@ -1115,11 +1137,12 @@ function stopEngine(){
 function engineUpdate(spN, boost, drifting){
   if(!eng||!AC) return;
   const t=AC.currentTime;
-  const f = 58 + spN*118 + (boost?38:0) + (drifting?10:0);
+  const f = 60 + spN*120 + (boost?40:0) + (drifting?10:0);
   eng.o.frequency.setTargetAtTime(f, t, .07);
-  eng.f.frequency.setTargetAtTime(700+spN*1500, t, .08);
-  eng.g.gain.setTargetAtTime(muted?0:(0.022+spN*0.035), t, .1);
-  if(skidNode) skidNode.g.gain.setTargetAtTime(muted?0:(drifting?0.05+spN*0.04:0), t, .08);
+  if(eng.o2) eng.o2.frequency.setTargetAtTime(f*2, t, .07);
+  eng.f.frequency.setTargetAtTime(900+spN*2400, t, .08);
+  eng.g.gain.setTargetAtTime(muted?0:(0.105+spN*0.165), t, .1);
+  if(skidNode) skidNode.g.gain.setTargetAtTime(muted?0:(drifting?0.10+spN*0.10:0), t, .08);
 }
 
 /* =========================================================
@@ -2079,6 +2102,16 @@ window.__g={get state(){return state},
                  if(playerKart){ const k=playerKart;
                    camPos.set(k.x-Math.sin(k.head)*6,k.y+2.6,k.z-Math.cos(k.head)*6);
                    camLook.set(k.x,k.y+1,k.z); } updateCamera(0.016); }};
+window.__g.audioInit=function(){ audioInit(); };
+window.__g.audio=function(){
+  if(!AC) return {on:false};
+  var out={on:true,state:AC.state,master:master?+master.gain.value.toFixed(2):null,
+           engine:eng?+eng.g.gain.value.toFixed(3):null, skid:skidNode?+skidNode.g.gain.value.toFixed(3):null};
+  if(analyser){ analyser.getFloatTimeDomainData(anaBuf);
+    var p=0,s=0; for(var i=0;i<anaBuf.length;i++){ var v=anaBuf[i]; s+=v*v; if(Math.abs(v)>p) p=Math.abs(v); }
+    out.peak=+p.toFixed(3); out.rms=+Math.sqrt(s/anaBuf.length).toFixed(4); }
+  return out; };
+window.__g.tone=function(f,d,ty,v){ tone(f||440,d||.2,ty||'triangle',v||.12,900); };
 </script>
 </body>
 </html>
