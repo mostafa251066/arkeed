@@ -43,10 +43,11 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
   transition:transform .15s ease,border-color .15s ease;cursor:pointer;
   display:grid;grid-template-rows:minmax(0,auto) auto auto;grid-template-areas:'ph' 'nm' 'st';row-gap:0;align-self:center}
 .card.sel{border-color:#ff5d8f;transform:translateY(-3px);box-shadow:0 2px 0 #f5c9d6,0 10px 22px rgba(255,93,143,.2)}
-.card .ph{grid-area:ph;border-radius:11px;overflow:hidden;background:linear-gradient(180deg,#f6f2ea,#efe9dd);min-height:0;aspect-ratio:1.46;display:grid;place-items:center}
+.card .ph{grid-area:ph;border-radius:11px;overflow:hidden;background:linear-gradient(180deg,#f6f2ea,#efe9dd);min-height:0;height:100%;width:100%;display:grid;place-items:center}
 .card .ph img{width:100%;height:100%;object-fit:contain;object-position:center;display:block}
 .card .nm{grid-area:nm;display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin:4px 2px 3px}
-.card .nm b{font-size:14px;font-weight:800}
+.card .nm b{font-size:14px;font-weight:800;background:#fff;border-radius:9px;padding:0 7px;box-shadow:0 0 0 1px #efe4d4;position:relative;z-index:2;white-space:nowrap}
+@media (max-height:240px){.card .nm b{font-size:11px;border-radius:7px;padding:0 5px}.card .nm{margin:1px 1px 2px}}
 .card .nm span{font-size:8.5px;color:#a294b6;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stats{grid-area:st;display:grid;gap:2px;margin:0 1px}
 .st{display:grid;grid-template-columns:26px 1fr;align-items:center;gap:4px;font-size:8.5px;color:#8b7ba3;font-weight:700}
@@ -74,6 +75,8 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
   background:repeating-conic-gradient(#fff 0 25%,#2b2233 0 50%) 0 0/5px 5px;box-shadow:-2px 0 0 rgba(0,0,0,.25)}
 #hud{position:fixed;inset:0;z-index:10;pointer-events:none;display:none}
 #hud.on{display:block}
+.mutebtn{pointer-events:auto;margin-top:4px;height:26px;min-width:26px;padding:0 6px;border:0;border-radius:9px;background:#fff;color:#3b2a52;font-size:13px;font-weight:800;box-shadow:0 2px 6px rgba(60,40,90,.18)}
+.mutebtn.off{background:#efe6f7;color:#8b7ba6}
 .hudtop{position:absolute;top:calc(7px + env(safe-area-inset-top));left:9px;right:9px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
 .chip{background:rgba(255,255,255,.93);border-radius:13px;padding:1px 9px;box-shadow:0 2px 0 rgba(220,212,198,.85);
   font-size:9.5px;color:#8b7ba3;font-weight:700;text-align:center;line-height:1.25}
@@ -237,6 +240,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
     <div class="hudcol">
       <div class="chip">الوقت<b id="tm">٠:٠٠</b></div>
       <div class="chip">أفضل لفة<b id="bl">—</b></div>
+      <button class="mutebtn" id="muteBtn" aria-label="الصوت">🔊</button>
     </div>
   </div>
   <div id="spd"><b id="spdv">٠</b><span>كم/س</span></div>
@@ -1206,13 +1210,15 @@ function stepParticles(dt){
    الصوت
    ========================================================= */
 let AC=null, eng=null, skidNode=null, muted=false, master=null, comp=null, analyser=null, anaBuf=null;
-const SFX=1.9;                 // مضاعف المؤثرات فوق المكسب الأصلي
+const LEVEL=0.34;              // مكسب الناقل الرئيسي (مستوى موبايل مريح)
+const SFX=1.35;                // مضاعف المؤثرات فوق المكسب الأصلي
+try{ muted = localStorage.getItem('ark_mute')==='1'; }catch(e){}                 // مضاعف المؤثرات فوق المكسب الأصلي
 function audioInit(){
   if(AC){ if(AC.state==='suspended') AC.resume(); return; }
   try{
     AC = new (window.AudioContext||window.webkitAudioContext)();
     // ناقل رئيسي + ضاغط: بيرفع المستوى من غير ما الصوت يقطع
-    master=AC.createGain(); master.gain.value=1.0;
+    master=AC.createGain(); master.gain.value=muted?0:LEVEL;
     comp=AC.createDynamicsCompressor();
     comp.threshold.value=-13; comp.knee.value=14; comp.ratio.value=3.6;
     comp.attack.value=0.004; comp.release.value=0.18;
@@ -1237,6 +1243,14 @@ function audioInit(){
     skidNode={g:sg};
     if(AC.state==='suspended') AC.resume();
   }catch(e){ AC=null; }
+}
+function setMuted(v){
+  muted=!!v;
+  try{ localStorage.setItem('ark_mute', muted?'1':'0'); }catch(e){}
+  if(AC&&master){ master.gain.setTargetAtTime(muted?0:LEVEL, AC.currentTime, .02);
+    if(muted&&eng) eng.g.gain.setTargetAtTime(0, AC.currentTime, .02); }
+  const b=document.getElementById('muteBtn');
+  if(b){ b.textContent=muted?'🔇':'🔊'; b.classList.toggle('off',muted); }
 }
 function unlockAudio(){ audioInit(); if(AC&&AC.state==='suspended') AC.resume(); }
 ['pointerdown','touchstart','keydown'].forEach(function(ev){
@@ -1280,7 +1294,7 @@ function engineUpdate(spN, boost, drifting){
   eng.o.frequency.setTargetAtTime(f, t, .07);
   if(eng.o2) eng.o2.frequency.setTargetAtTime(f*2, t, .07);
   eng.f.frequency.setTargetAtTime(900+spN*2400, t, .08);
-  eng.g.gain.setTargetAtTime(muted?0:(0.105+spN*0.165), t, .1);
+  eng.g.gain.setTargetAtTime(muted?0:(0.075+spN*0.115), t, .1);
   if(skidNode) skidNode.g.gain.setTargetAtTime(muted?0:(drifting?0.10+spN*0.10:0), t, .08);
 }
 
@@ -2123,7 +2137,9 @@ function buildPicker(){
   });
   $('pkName').textContent=CHARS[selected].n;
   $('pkTag').textContent=CHARS[selected].note;
-  $('startBtn').addEventListener('click',()=>{ audioInit(); goLandscape(); startRace(selected); });
+  $('muteBtn').addEventListener('click',(e)=>{ e.preventDefault(); e.stopPropagation(); setMuted(!muted); });
+setMuted(muted);
+$('startBtn').addEventListener('click',()=>{ audioInit(); goLandscape(); startRace(selected); });
   $('againBtn').addEventListener('click',()=>{ $('res').classList.remove('on'); startRace(selected); });
   $('changeBtn').addEventListener('click',()=>{ $('res').classList.remove('on'); showSelect(); });
   const qb=$('qbtn');
@@ -2299,6 +2315,8 @@ window.__g={get state(){return state},
                    camLook.set(k.x,k.y+1,k.z); } updateCamera(0.016); }};
 window.__g.ramps=function(){ return RAMPS.map(function(r){return {i0:r.i0,len:r.len,h:r.h,halfW:r.halfW};}); };
 window.__g.audioInit=function(){ audioInit(); };
+window.__g.muted=function(v){ if(v===undefined) return muted; setMuted(v); return muted; };
+window.__g.level=function(){ return {LEVEL:LEVEL,SFX:SFX,master:master?+master.gain.value.toFixed(3):null}; };
 window.__g.audio=function(){
   if(!AC) return {on:false};
   var out={on:true,state:AC.state,master:master?+master.gain.value.toFixed(2):null,
@@ -2308,6 +2326,9 @@ window.__g.audio=function(){
     out.peak=+p.toFixed(3); out.rms=+Math.sqrt(s/anaBuf.length).toFixed(4); }
   return out; };
 window.__g.tone=function(f,d,ty,v){ tone(f||440,d||.2,ty||'triangle',v||.12,900); };
+window.__g.peak=function(ms){ return new Promise(function(res){ var mx=0,sum=0,n=0; var t0=performance.now();
+  (function tick(){ if(analyser){ analyser.getFloatTimeDomainData(anaBuf); for(var i=0;i<anaBuf.length;i++){ var v=Math.abs(anaBuf[i]); if(v>mx)mx=v; sum+=anaBuf[i]*anaBuf[i]; n++; } }
+    if(performance.now()-t0<(ms||1200)) requestAnimationFrame(tick); else res({peak:+mx.toFixed(4), rms:+Math.sqrt(sum/Math.max(1,n)).toFixed(4)}); })(); }); };
 </script>
 </body>
 </html>
