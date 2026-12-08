@@ -2300,6 +2300,10 @@ function loop(now){
   } else if(state==='count'){
     countT-=dt;
     for(const k of karts){ k.mesh.position.set(k.x,k.y,k.z); k.mesh.rotation.y=k.head; }
+    for(const k of karts){ const d=k.mesh.userData.drv; if(!d) continue;
+      let vx=camera.position.x-k.x, vz=camera.position.z-k.z; const vl=Math.hypot(vx,vz)||1;
+      d.position.set(k.x+(vx/vl)*0.55, k.y+1.42, k.z+(vz/vl)*0.55);
+      d.quaternion.copy(camera.quaternion); d.visible=k.mesh.visible; }
     updateCamera(dt);
     updateHUD(dt);
     if(SKY_MESH) SKY_MESH.position.copy(camera.position);
@@ -2340,7 +2344,10 @@ function loop(now){
     for(const k of karts){
       const d=k.mesh.userData.drv;
       if(!d) continue;
-      d.position.set(k.x-Math.sin(k.head)*0.42, k.y+1.08, k.z-Math.cos(k.head)*0.42);
+      // نرفع راس اللعيب فوق ظهر الكرسي ونجيبه ناحية الكاميرا شوية عشان ميتغطاش
+      let vx=camera.position.x-k.x, vz=camera.position.z-k.z;
+      const vl=Math.hypot(vx,vz)||1; vx/=vl; vz/=vl;
+      d.position.set(k.x+vx*0.55, k.y+1.42, k.z+vz*0.55);
       d.quaternion.copy(camera.quaternion);
       d.visible=k.mesh.visible;
     }
@@ -2398,6 +2405,7 @@ window.__g={get state(){return state},
                    camPos.set(k.x-Math.sin(k.head)*6,k.y+2.6,k.z-Math.cos(k.head)*6);
                    camLook.set(k.x,k.y+1,k.z); } updateCamera(0.016); }};
 window.__g.ramps=function(){ return RAMPS.map(function(r){return {i0:r.i0,len:r.len,h:r.h,halfW:r.halfW};}); };
+window.__g.skipCount=function(){ state='race'; countT=0; raceTime=0; };
 window.__g.audioInit=function(){ audioInit(); };
 window.__g.muted=function(v){ if(v===undefined) return muted; setMuted(v); return muted; };
 window.__g.level=function(){ return {LEVEL:LEVEL,SFX:SFX,master:master?+master.gain.value.toFixed(3):null}; };
