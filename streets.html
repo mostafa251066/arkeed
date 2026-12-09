@@ -143,7 +143,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
 const fmt = n => String(n);
 
-const LANES = [-2.4, 0, 2.4];
+const LANES = [-3.3, 0, 3.3];
 const BASE_SPEED = 14;
 const MAX_SPEED = 34;
 const RAMP = 0.42;
@@ -246,8 +246,10 @@ window.addEventListener('resize', () => {
 });
 
 /* ---------------- lights ---------------- */
-scene.add(new THREE.HemisphereLight(0xa9c8ff, 0x1b2740, 1.85));
-scene.add(new THREE.AmbientLight(0x5a76a8, 0.55));
+const hemi = new THREE.HemisphereLight(0xa9c8ff, 0x1b2740, 1.85);
+scene.add(hemi);
+const amb = new THREE.AmbientLight(0x5a76a8, 0.55);
+scene.add(amb);
 
 const key = new THREE.DirectionalLight(0xffe4b8, 2.15);
 key.position.set(9, 20, 7);
@@ -307,8 +309,32 @@ const bldMats = winTex.map((t, i) => new THREE.MeshStandardMaterial({
 bldMats.forEach((m, i) => { m.color.setHex([0x2b3752, 0x25314a, 0x31405f][i]); });
 
 /* ---------------- road ---------------- */
-const ROAD_W = 12.6;
-const roadMat = new THREE.MeshStandardMaterial({ color: 0x2c3550, roughness: 0.88, metalness: 0.04 });
+const ROAD_W = 18.6;
+function asphaltTexture() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  g.fillStyle = '#2b3242';
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 9000; i++) {
+    const v = 40 + Math.random() * 60;
+    g.fillStyle = 'rgba(' + (v + 14) + ',' + (v + 18) + ',' + (v + 30) + ',' + (0.06 + Math.random() * 0.14) + ')';
+    g.fillRect(Math.random() * S, Math.random() * S, 1 + Math.random() * 2, 1 + Math.random() * 2);
+  }
+  for (let i = 0; i < 26; i++) {
+    g.fillStyle = 'rgba(18,22,34,' + (0.04 + Math.random() * 0.06) + ')';
+    g.beginPath();
+    g.ellipse(Math.random() * S, Math.random() * S, 8 + Math.random() * 30, 5 + Math.random() * 18, Math.random() * 3, 0, 6.29);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(4, 70);
+  return t;
+}
+const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTexture(), color: 0xffffff, roughness: 0.9, metalness: 0.03 });
 const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 420), roadMat);
 road.rotation.x = -Math.PI / 2;
 road.position.z = -160;
@@ -317,8 +343,8 @@ scene.add(road);
 
 const walkMat = new THREE.MeshStandardMaterial({ color: 0x1e2a42, roughness: 1 });
 for (const sx of [-1, 1]) {
-  const w = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.26, 420), walkMat);
-  w.position.set(sx * (ROAD_W / 2 + 2.7), 0.13, -160);
+  const w = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.26, 420), walkMat);
+  w.position.set(sx * (ROAD_W / 2 + 3.7), 0.13, -160);
   w.receiveShadow = true;
   scene.add(w);
 }
@@ -331,9 +357,18 @@ for (const [sx, m] of [[-1, curbMatL], [1, curbMatR]]) {
   scene.add(c);
 }
 
+/* solid edge lines */
+const edgeMat = new THREE.MeshBasicMaterial({ color: 0xe8eeff, transparent: true, opacity: 0.22 });
+for (const sx of [-1, 1]) {
+  const e = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 420), edgeMat);
+  e.rotation.x = -Math.PI / 2;
+  e.position.set(sx * (ROAD_W / 2 - 2.2), 0.021, -160);
+  scene.add(e);
+}
+
 /* lane dashes as one instanced mesh */
 const DASH_GAP = 5.2, DASH_N = 96;
-const dashGeo = new THREE.PlaneGeometry(0.13, 1.9);
+const dashGeo = new THREE.PlaneGeometry(0.15, 2.2);
 const dashMat = new THREE.MeshBasicMaterial({ color: 0xf2f6ff, transparent: true, opacity: 0.62 });
 const dashes = new THREE.InstancedMesh(dashGeo, dashMat, DASH_N);
 dashes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -356,23 +391,23 @@ const segments = [];
 const lampLights = [];
 for (let i = 0; i < 4; i++) {
   const pl = new THREE.PointLight(0xffc37a, 16, 18, 2);
-  pl.position.set(i % 2 ? 5.4 : -5.4, 5.0, 0);
+  pl.position.set(i % 2 ? 7.9 : -7.9, 5.4, 0);
   scene.add(pl);
   lampLights.push(pl);
 }
 
 function makeStreetlight(side) {
   const g = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 5.2, 6), poleMat);
-  pole.position.y = 2.6;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.7, 6), poleMat);
+  pole.position.y = 2.85;
   g.add(pole);
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.12), poleMat);
-  arm.position.set(-side * 0.75, 5.15, 0);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 0.14), poleMat);
+  arm.position.set(-side * 1.3, 5.6, 0);
   g.add(arm);
-  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.26), lampMat);
-  lamp.position.set(-side * 1.4, 5.05, 0);
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.2, 0.42), lampMat);
+  lamp.position.set(-side * 2.5, 5.5, 0);
   g.add(lamp);
-  g.position.set(side * (ROAD_W / 2 + 0.9), 0, 0);
+  g.position.set(side * (ROAD_W / 2 + 1.5), 0, 0);
   return g;
 }
 
@@ -385,14 +420,31 @@ function makeSegment(i) {
     const d = rnd(7, 12);
     const b = new THREE.Mesh(bldGeo, pick(bldMats));
     b.scale.set(w, h, d);
-    b.position.set(side * (ROAD_W / 2 + 4.2 + w / 2 - 1), h / 2, rnd(-4, 4));
+    b.position.set(side * (ROAD_W / 2 + 6.5 + w / 2), h / 2, rnd(-4, 4));
     g.add(b);
     if (Math.random() < 0.75) {
       const h2 = h * rnd(0.4, 0.75);
       const b2 = new THREE.Mesh(bldGeo, pick(bldMats));
       b2.scale.set(w * 0.6, h2, d * 0.7);
-      b2.position.set(side * (ROAD_W / 2 + 5 + w + w * 0.3), h2 / 2, rnd(-6, 6));
+      b2.position.set(side * (ROAD_W / 2 + 7.5 + w * 1.35), h2 / 2, rnd(-6, 6));
       g.add(b2);
+    }
+    if (Math.random() < 0.62) {
+      const car = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.72, 4.1),
+        new THREE.MeshStandardMaterial({ color: pick([0x2a3550, 0x3a2b3f, 0x243b46, 0x3b3a2c]), roughness: 0.55, metalness: 0.35 }));
+      body.position.y = 0.52;
+      body.castShadow = true;
+      car.add(body);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.5, 2.0),
+        new THREE.MeshStandardMaterial({ color: 0x101827, roughness: 0.35, metalness: 0.5 }));
+      cab.position.set(0, 1.05, -0.15);
+      car.add(cab);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.08), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
+      tail.position.set(0, 0.6, 2.06);
+      car.add(tail);
+      car.position.set(side * (ROAD_W / 2 - 1.5), 0, rnd(-8, 8));
+      g.add(car);
     }
     if ((i + (side > 0 ? 1 : 0)) % 2 === 0) {
       const sl = makeStreetlight(side);
@@ -405,6 +457,66 @@ function makeSegment(i) {
 }
 for (let i = 0; i < SEG_N; i++) segments.push(makeSegment(i));
 const CITY_SPAN = SEG_N * SEG_LEN;
+
+/* distant skyline so the avenue does not end in black */
+const farMat = new THREE.MeshBasicMaterial({ color: 0x0d1526 });
+for (let i = 0; i < 14; i++) {
+  const h = rnd(30, 78);
+  const w = rnd(10, 22);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 8), farMat);
+  b.position.set(rnd(-70, 70), h / 2, -250 - rnd(0, 40));
+  scene.add(b);
+}
+
+/* ---------------- tunnel ---------------- */
+const TUNNEL_CYCLE = 760, TUNNEL_FROM = 430, TUNNEL_LEN = 260;
+const tunnel = new THREE.Group();
+scene.add(tunnel);
+const TW = ROAD_W / 2 + 2.2;
+const TH = 9.4;
+const RING_N = 18, RING_GAP = 9;
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x4c5674, roughness: 0.92, metalness: 0.04 });
+const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3a445c, roughness: 1 });
+const stripMat = new THREE.MeshBasicMaterial({ color: 0xffe6b0 });
+const tunnelLights = [];
+for (let i = 0; i < RING_N; i++) {
+  const g = new THREE.Group();
+  g.position.z = -i * RING_GAP;
+  for (const sx of [-1, 1]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, TH, RING_GAP + 0.06), wallMat);
+    wall.position.set(sx * TW, TH / 2, 0);
+    wall.receiveShadow = true;
+    g.add(wall);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, RING_GAP * 0.8), stripMat);
+    strip.position.set(sx * (TW - 0.36), TH - 2.2, 0);
+    g.add(strip);
+    const strip2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, RING_GAP * 0.3), stripMat);
+    strip2.position.set(sx * (TW - 0.34), 1.9, 0);
+    g.add(strip2);
+    if (i % 2 === 0) {
+      const pl = new THREE.PointLight(0xffd9a0, 9, 20, 2);
+      pl.position.set(sx * (TW - 1.6), TH - 2.6, 0);
+      g.add(pl);
+      tunnelLights.push(pl);
+    }
+  }
+  const ceil = new THREE.Mesh(new THREE.BoxGeometry(TW * 2 + 1, 0.4, RING_GAP + 0.06), ceilMat);
+  ceil.position.y = TH;
+  g.add(ceil);
+  const rib = new THREE.Mesh(new THREE.BoxGeometry(TW * 2 - 0.6, 0.22, 0.4), new THREE.MeshStandardMaterial({ color: 0x5a6785, roughness: 0.8 }));
+  rib.position.y = TH - 0.5;
+  g.add(rib);
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, RING_GAP * 0.45), stripMat);
+  panel.position.set(0, TH - 0.32, 0);
+  g.add(panel);
+  tunnel.add(g);
+}
+tunnel.visible = false;
+const TUNNEL_SPAN = RING_N * RING_GAP;
+function inTunnelAt(d) {
+  const m = d % TUNNEL_CYCLE;
+  return m >= TUNNEL_FROM && m < TUNNEL_FROM + TUNNEL_LEN;
+}
 
 /* blimp drifting in the far background */
 const blimp = new THREE.Group();
@@ -842,6 +954,10 @@ function update(dt) {
     // world scroll
     for (const o of obstacles) o.g.position.z += dz;
     for (const c of coins) { c.m.position.z += dz; }
+    for (const ring of tunnel.children) {
+      ring.position.z += dz;
+      if (ring.position.z > RING_GAP) ring.position.z -= TUNNEL_SPAN;
+    }
     for (const s of segments) {
       s.position.z += dz;
       if (s.position.z > SEG_LEN) s.position.z -= CITY_SPAN;
@@ -908,10 +1024,20 @@ function update(dt) {
   if (!G.sliding) rig.position.y = G.y;
   setPose(dt);
 
+  // tunnel zone: lighting and fog change when inside
+  const inside = G.phase !== 'ready' && inTunnelAt(G.distance);
+  tunnel.visible = inside;
+  const kk = Math.min(1, dt * 1.6);
+  scene.fog.density = lerp(scene.fog.density, inside ? 0.028 : 0.0165, kk);
+  hemi.intensity = lerp(hemi.intensity, inside ? 0.85 : 1.85, kk);
+  amb.intensity = lerp(amb.intensity, inside ? 0.3 : 0.55, kk);
+  key.intensity = lerp(key.intensity, inside ? 0.5 : 2.15, kk);
+  glow.intensity = lerp(glow.intensity, inside ? 12 : 44, kk);
+
   // camera
   const speedT = clamp((G.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED), 0, 1);
   G.fovT = lerp(G.fovT, speedT, Math.min(1, dt * 2));
-  const targetFov = 58 + G.fovT * 13;
+  const targetFov = 58 + G.fovT * 17;
   if (Math.abs(camera.fov - targetFov) > 0.05) {
     camera.fov = targetFov;
     camera.updateProjectionMatrix();
@@ -931,7 +1057,7 @@ function update(dt) {
   }
   keyTarget.position.set(G.x, 0, -2);
   key.position.set(G.x + 9, 20, 7);
-  glow.position.set(G.x, 6.2, -7);
+  glow.position.set(G.x, 6.6, -7);
   for (let i = 0; i < lampLights.length; i++) {
     const step = 22;
     let z = -((performance.now() * 0.001 * G.speed + i * step) % (lampLights.length * step));
@@ -952,7 +1078,7 @@ function update(dt) {
     const k = (i / 2) | 0;
     let z = -k * DASH_GAP + dashScroll;
     if (z > 12) z -= DASH_SPAN;
-    dummy.position.set(laneIdx === 0 ? -1.2 : 1.2, 0.02, z);
+    dummy.position.set(laneIdx === 0 ? -1.65 : 1.65, 0.02, z);
     dummy.rotation.set(-Math.PI / 2, 0, 0);
     dummy.updateMatrix();
     dashes.setMatrixAt(i, dummy.matrix);
@@ -1012,6 +1138,7 @@ window.Runner = {
   step: (dt, n) => { const k = n || 1; for (let i = 0; i < k; i++) update(dt || 1 / 60); return window.Runner.state(); },
   obstacles: () => obstacles.map(o => ({ type: o.type, lane: o.lane, z: +o.g.position.z.toFixed(2) })),
   coinsAhead: () => coins.filter(c => !c.got).length,
+  teleport: d => { G.distance = d; },
   coins: () => coins.filter(c => !c.got).map(c => ({ lane: c.lane, z: +c.m.position.z.toFixed(2) })),
   camera: () => ({ x: +camera.position.x.toFixed(2), y: +camera.position.y.toFixed(2), fov: +camera.fov.toFixed(1) })
 };
