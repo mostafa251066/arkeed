@@ -152,6 +152,14 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
 #res .times span{display:block;font-size:9.5px;color:#8b7ba3;font-weight:700}
 #res .times b{font-size:16px;font-weight:800}
 #res .right{flex:1;max-width:340px;min-width:0;display:flex;flex-direction:column;gap:6px;max-height:100%}
+.pod{display:flex;align-items:flex-end;gap:5px;padding:0;flex:none;height:94px;overflow:hidden}
+.pod .st{flex:1;border-radius:9px 9px 0 0;padding:4px 2px;background:#f6f1e8;text-align:center;display:flex;flex-direction:column;align-items:center;gap:1px}
+.pod .st.p1{background:linear-gradient(#ffe9a8,#ffd257)}
+.pod .st.p2{background:linear-gradient(#eef0f4,#d6dbe4)}
+.pod .st.p3{background:linear-gradient(#f6e3d0,#e8c6a5)}
+.pod .av{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.pod .nm{font-size:10px;font-weight:800;color:#3b2a52;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pod .cup{font-size:13px;line-height:1}
 #res .list{overflow:auto;background:#fff;border-radius:14px;padding:4px 6px;box-shadow:0 2px 0 #ece3d6}
 #res .list .r{display:flex;gap:7px;align-items:center;font-size:12px;padding:1px 6px;border-radius:8px;color:#6d5c86}
 #res .list .r.me{background:#fff2f6;color:#3b2a52;font-weight:800}
@@ -233,7 +241,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
   <div id="picked">
     <div class="txt">
       <div class="row"><b id="pkName">—</b><em id="pkTag">—</em></div>
-      <p class="hintline">الذراع الشمال = توجيه. النيترو يتملى من الانزلاق. صندوق الهدايا بيديك هدية ترميها قدام أو ورا.</p>
+      <p class="hintline">الذراع الشمال = توجيه. اسحب الدركسيون وانت سريع = دريفت، وكمّل عليه يطلعلك بوست أقوى. صندوق الهدايا بيديك حاجة ترميها قدام أو ورا.</p>
     </div>
     <button class="go" id="startBtn">يلا نجرّب</button>
   </div>
@@ -282,7 +290,8 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
       </div>
     </div>
     <div class="right">
-      <div class="list" id="rList"></div>
+      <div class="pod" id="rPod"></div>
+        <div class="list" id="rList"></div>
       <div class="acts">
         <button class="go" id="againBtn" style="font-size:14px;padding:9px">سباق تاني</button>
         <button class="ghost" id="changeBtn">غيّر العربية</button>
@@ -1232,17 +1241,19 @@ function makePoints(count, size, color, additive){
 }
 const dust = makePoints(Q().props>0.7?110:70, 0.5, 0xd9c39a, false);
 const spark = makePoints(Q().props>0.7?90:50, 0.26, 0xffc04d, true);
-const dustV=[], sparkV=[];
+const sparkHot = makePoints(60, 0.32, 0x9b6bff, true);
+const dustV=[], sparkV=[], sparkHotV=[];
 for(let i=0;i<dust.count;i++){ dust.pos[i*3+1]=-999; dustV.push({x:0,y:0,z:0,l:0}); }
 for(let i=0;i<spark.count;i++){ spark.pos[i*3+1]=-999; sparkV.push({x:0,y:0,z:0,l:0}); }
+for(let i=0;i<sparkHot.count;i++){ sparkHot.pos[i*3+1]=-999; sparkHotV.push({x:0,y:0,z:0,l:0}); }
 function emit(set,vel,x,y,z,spread,up,life){
   const i=set.i++%set.count;
   set.pos[i*3]=x; set.pos[i*3+1]=y; set.pos[i*3+2]=z;
-  const v=(set===dust?dustV:sparkV)[i];
+  const v=(set===dust?dustV:set===spark?sparkV:sparkHotV)[i];
   v.x=(Math.random()-.5)*spread; v.y=up*(0.6+Math.random()*0.8); v.z=(Math.random()-.5)*spread; v.l=life*(0.7+Math.random()*0.6);
 }
 function stepParticles(dt){
-  for(const [set,arr,drag,grav] of [[dust,dustV,2.2,-1.2],[spark,sparkV,1.2,-7.5]]){
+  for(const [set,arr,drag,grav] of [[dust,dustV,2.2,-1.2],[spark,sparkV,1.2,-7.5],[sparkHot,sparkHotV,1.1,-7.8]]){
     for(let i=0;i<set.count;i++){
       const v=arr[i];
       if(v.l<=0){ continue; }
@@ -1379,7 +1390,7 @@ function makeKartState(ch, isPlayer, slot){
     lap:0, cross:0, idx:2, prevIdx:2, prog:0, fin:null, lapStart:0, best:Infinity, lapTimes:[],
     vy:0, shieldT:0, ramT:0,
     surf:0, lat:0, aiOff:(Math.random()-.5)*2.2, skill:0.9+Math.random()*0.12, hitT:0, wheelSpin:0,
-    item:null, spinT:0, spinDur:0.62, spinLock:0, padT:0, aiThrowT:0, offT:0, recoverT:0
+    item:null, spinT:0, spinDur:0.62, spinLock:0, padT:0, aiThrowT:0, offT:0, recoverT:0, driftLvl:0, slowT:0
   };
 }
 function placeKart(k, i, lat){
@@ -1419,6 +1430,7 @@ function stepKart(k, dt){
   const p=k.ch;
   const ctrl = k.isPlayer ? playerCtrl : aiCtrl(k);
   if(k.shieldT>0) k.shieldT=Math.max(0,k.shieldT-dt);
+  if(k.slowT>0) k.slowT=Math.max(0,k.slowT-dt);
   if(k.ramT>0) k.ramT=Math.max(0,k.ramT-dt);
 
   // سطح
@@ -1456,17 +1468,28 @@ function stepKart(k, dt){
   }
   // انزلاق
   if(!k.drift){
-    if(Math.abs(k.steer)>0.62 && k.vF>p.vmax*0.45 && k.surf!==2){
+    if(Math.abs(k.steer)>0.58 && k.vF>p.vmax*0.38 && k.surf!==2){
       k.driftHold+=dt;
       if(k.driftHold>0.2){ k.drift=true; k.driftT=0; }
     } else k.driftHold=Math.max(0,k.driftHold-dt*2.2);
   } else {
     k.driftT+=dt;
     k.nitro=Math.min(100,k.nitro+27*dt);
-    if(Math.abs(k.steer)<0.34 || k.vF<p.vmax*0.3){
-      if(k.driftT>0.4){
-        k.boost=Math.max(k.boost, 0.3+Math.min(0.95,k.driftT*0.4));
-        if(k.isPlayer){ tone(520,.18,'triangle',.1,900); noiseBurst(.22,.1,1400); }
+    if(k.surf!==2){
+      const tgH=Math.atan2(TG[(k.idx+3)%N].x, TG[(k.idx+3)%N].z);
+      const dH=((tgH-k.head+Math.PI*3)%(Math.PI*2))-Math.PI;
+      k.head += clamp(dH,-1.15*dt,1.15*dt);
+    }
+    if(Math.abs(k.steer)<0.22 || k.vF<p.vmax*0.26){
+      const lvl = k.driftT>=1.45?3 : k.driftT>=0.85?2 : k.driftT>=0.35?1 : 0;
+      if(lvl>0){
+        const dur=[0,0.45,0.80,1.20][lvl];
+        k.boost=Math.max(k.boost,dur); k.driftLvl=lvl;
+        if(k.isPlayer){
+          tone([0,560,760,1020][lvl],.2,'triangle',.1,[0,980,1300,1700][lvl]);
+          noiseBurst(.22,.1,1400);
+          if(lvl===3) toast('بوست قوي!');
+        }
       }
       k.drift=false; k.driftHold=0;
     }
@@ -1481,8 +1504,9 @@ function stepKart(k, dt){
 
   const boosting=k.boost>0;
   // سرعة
-  const vmax=p.vmax*(boosting?1.4:1)*(1-0.26*k.offT);
-  const acc=p.accel*(boosting?1.85:1)*(1-0.22*k.offT);
+  const slowF=k.slowT>0?0.72:1;
+  const vmax=p.vmax*(boosting?1.4:1)*(1-0.26*k.offT)*slowF;
+  const acc=p.accel*(boosting?1.85:1)*(1-0.22*k.offT)*slowF;
   if(k.vF<vmax) k.vF += acc*(1-clamp(k.vF/Math.max(vmax,1),0,1)*0.82)*dt;
   else k.vF -= (k.vF-vmax)*1.9*dt;
   k.vF -= k.vF*surfDrag*0.34*dt;
@@ -1497,7 +1521,7 @@ function stepKart(k, dt){
   const steerTgt = k.spinT>0?0:ctrl.steer;
   k.steer = approach(k.steer, steerTgt, Math.abs(steerTgt)>Math.abs(k.steer)?9:13, dt);
   const spN=clamp(k.vF/p.vmax,0,1.4);
-  const turn=p.steer*0.82*(1-0.22*Math.min(1,spN))*(k.drift?1.3:1);
+  const turn=p.steer*0.82*(1-0.22*Math.min(1,spN))*(k.drift?1.02:1);
   k.head -= k.steer*turn*dt*clamp(k.vF/2.5,0,1);
 
   // بعد الخبطة العربية بتظبط نفسها على اتجاه الطريق لوحدها
@@ -1597,8 +1621,17 @@ function stepKart(k, dt){
   if(k.surf===2 && k.vF>6 && Math.random()<0.6){
     emit(dust,1.4,k.x - fx*1.2 + (Math.random()-.5),k.y+.1,k.z - fz*1.2 + (Math.random()-.5),1.2,1.4,.8);
   }
-  if(k.drift && k.vF>10 && Math.random()<0.7){
-    emit(spark,2.2,k.x - fx*0.9,k.y+.15,k.z - fz*0.9,1.6,.7,.32);
+  if(k.drift && k.vF>10 && Math.random()<0.95){
+    const lv = k.driftT>=1.45?3 : k.driftT>=0.85?2 : k.driftT>=0.35?1 : 0;
+    const set = lv>=3?sparkHot:spark;
+    const sz = lv>=3?3.4:(lv===2?2.9:2.2);
+    const life = lv>=3?1.05:0.85;
+    const rxx=-Math.cos(k.head), rzz=Math.sin(k.head);
+    for(const sgn of [-1,1]){
+      const wx = k.x - fx*0.9 + rxx*0.62*sgn, wz = k.z - fz*0.9 + rzz*0.62*sgn;
+      emit(set,sz,wx,k.y+.16,wz,1.7,life,.38);
+      if(lv>=2) emit(set,sz*0.72,wx,k.y+.09,wz,1.2,life*0.8,.3);
+    }
   }
 }
 
@@ -1634,11 +1667,13 @@ function aiCtrl(k){
   let skill=k.skill;
   if(playerKart){
     const gap=k.prog-playerKart.prog;
-    if(gap<-45) skill+=0.06; else if(gap>55) skill-=0.05;
+    // شدّ الحبل: اللي ورا يسرّع شوية واللي قدام يهدّي شوية عشان السباق يفضل قريب
+    if(gap<-60) skill+=0.12; else if(gap<-25) skill+=0.06;
+    else if(gap>70) skill-=0.09; else if(gap>35) skill-=0.045;
   }
   const target=Math.min(k.ch.vmax*skill, vTurn);
   const throttle = k.vF>target*1.02 ? clamp(1-(k.vF-target)/(target*0.35+1),0,1) : 1;
-  return {steer, throttle, nitro:false};
+  return {steer, throttle, nitro:(k.nitro>32 && curv<0.30 && k.vF>k.ch.vmax*0.55)};
 }
 
 /* ---------- ترتيب ---------- */
@@ -1675,7 +1710,7 @@ function updateCamera(dt){
   camera.lookAt(camLook);
   camRoll=approach(camRoll, -k.steer*0.045*clamp(spN,0,1)-k.vL*0.006, 6, dt);
   camera.rotateZ(camRoll);
-  const targetFov=60+spN*14+(k.boost>0?6:0);
+  const targetFov=60+spN*14+(k.boost>0?7:0)+(k.drift?2.5:0);
   camFov=approach(camFov,targetFov,3.2,dt);
   if(Math.abs(camera.fov-camFov)>0.02){ camera.fov=camFov; camera.updateProjectionMatrix(); }
 }
@@ -1702,6 +1737,8 @@ const ITEM_DEFS={
   nitro: {name:'نيترو', icon:'⚡', hex:0x4cc9f0, hint:'انطلاقة سريعة'},
   shield: {name:'كرة حماية', icon:'🛡', hex:0x4cc9f0, hint:'بتحميك من ضربة واحدة'},
   ram:    {name:'مدقّة', icon:'💥', hex:0xffa62b, hint:'أي حد تلمسه يتخبط وإنت سليم'},
+  oil:    {name:'زيت', icon:'🛢', hex:0x2b2430, hint:'بيتسكب وراك ويلفّ اللي يعدي عليه'},
+  clock:  {name:'ساعة', icon:'⏱', hex:0x9b6bff, hint:'بتبطّأ كل اللي معاك ٥ ثواني'},
 };
 const ITEM_SVG={
   rocket:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2c3.5 2.6 5 6.4 5 10l-2.2 3.2h-5.6L7 12c0-3.6 1.5-7.4 5-10z" fill="#ff5d8f"/><circle cx="12" cy="9" r="2.1" fill="#fff"/><path d="M9.2 15.2 7.6 21l4.4-2.4L16.4 21l-1.6-5.8z" fill="#ffb703"/></svg>',
@@ -1709,7 +1746,9 @@ const ITEM_SVG={
   crate:'<svg viewBox="0 0 24 24" width="26" height="26"><rect x="3.5" y="5.5" width="17" height="14" rx="2.2" fill="#ef6b1f"/><path d="M3.5 10h17M12 5.5v14" stroke="#ffd8b0" stroke-width="1.6"/><rect x="9.6" y="3.2" width="4.8" height="4.6" rx="1" fill="#ffd23f"/></svg>',
   nitro:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M13.6 2 5 14h5.2l-1.4 8L18 9.6h-5.4z" fill="#4cc9f0"/></svg>',
   shield:'<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="9" fill="#4cc9f0" opacity=".35"/><circle cx="12" cy="12" r="9" fill="none" stroke="#4cc9f0" stroke-width="2"/><path d="M12 6.4l1.9 3.9 4.3.6-3.1 3 .7 4.3-3.8-2-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="#fff"/></svg>',
-  ram:'<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="9" fill="#ffa62b" opacity=".28"/><circle cx="12" cy="12" r="9" fill="none" stroke="#ffa62b" stroke-width="2"/><path d="M12 4.6l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 9.9l5-.7z" fill="#ffd8a0"/></svg>'
+  ram:'<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="9" fill="#ffa62b" opacity=".28"/><circle cx="12" cy="12" r="9" fill="none" stroke="#ffa62b" stroke-width="2"/><path d="M12 4.6l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 9.9l5-.7z" fill="#ffd8a0"/></svg>',
+  oil:'<svg viewBox="0 0 24 24" width="26" height="26"><ellipse cx="12" cy="15" rx="9" ry="5.4" fill="#2b2430"/><ellipse cx="9.4" cy="13.6" rx="3" ry="1.5" fill="#5a4f66" opacity=".8"/><path d="M12 4.4c1.8 2 2.8 3.4 2.8 4.6a2.8 2.8 0 1 1-5.6 0c0-1.2 1-2.6 2.8-4.6z" fill="#9b6bff"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="13" r="8" fill="#efe6ff" stroke="#9b6bff" stroke-width="2"/><path d="M12 8.6V13l3 2" stroke="#6b4bd6" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M9.6 3.4h4.8" stroke="#9b6bff" stroke-width="2" stroke-linecap="round"/></svg>'
 };
 const BOXES=[];
 const shots=[];
@@ -1747,7 +1786,7 @@ function buildBoxes(){
 function giveItem(k, bx){
   bx.active=false; bx.respawn=6.5; bx.mesh.visible=false;
   const r=Math.random();
-  const kind = r<0.22?'rocket' : r<0.42?'bomb' : r<0.55?'crate' : r<0.70?'nitro' : r<0.86?'shield' : 'ram';
+  const kind = r<0.18?'rocket' : r<0.36?'bomb' : r<0.48?'crate' : r<0.60?'oil' : r<0.72?'nitro' : r<0.86?'shield' : r<0.94?'ram' : 'clock';
   if(kind==='nitro'){
     k.boost=Math.max(k.boost,1.35); k.nitro=100;
     if(k.isPlayer){ toast('نيترو — انطلق!'); tone(700,.22,'square',.11,1400); noiseBurst(.3,.1,900); }
@@ -1756,6 +1795,11 @@ function giveItem(k, bx){
   if(kind==='shield'){
     k.shieldT=16;
     if(k.isPlayer){ toast('كرة حماية — أول ضربة مش هتأثر فيك'); tone(760,.2,'triangle',.12,1200); }
+    return;
+  }
+  if(kind==='clock'){
+    for(const o of karts){ if(o!==k && o.spinT<=0) o.slowT=5.5; }
+    if(k.isPlayer){ toast('الساعة — كل اللي معاك اتبطّأوا'); tone(420,.3,'sine',.12,220); }
     return;
   }
   if(kind==='ram'){
@@ -1847,6 +1891,12 @@ function throwItem(k, dir){
     const mesh=bombMesh(); mesh.position.set(px, k.y+1.1, pz); scene.add(mesh);
     shots.push({kind, x:px, y:k.y+1.1, z:pz, vx:fx*dir*62, vz:fz*dir*62, vy:5.5, t:0, life:2.2, owner:k, mesh});
     if(k.isPlayer) toast('اترمت القنبلة');
+  } else if(kind==='oil'){
+    const mesh=new THREE.Mesh(new THREE.CircleGeometry(1.95,18).rotateX(-Math.PI/2),
+      new THREE.MeshStandardMaterial({color:0x2b2430, roughness:.3, metalness:.1, transparent:true, opacity:.9}));
+    mesh.position.set(k.x-fx*4.4, k.y+0.07, k.z-fz*4.4); scene.add(mesh);
+    shots.push({kind:'oil', x:mesh.position.x, y:mesh.position.y, z:mesh.position.z, vx:0, vz:0, vy:0, t:0, life:26, owner:k, mesh, armed:1.4});
+    if(k.isPlayer) toast('الزيت اتسكب وراك');
   } else {
     const mesh=rocketMesh(); mesh.position.set(px, k.y+1.0, pz); scene.add(mesh);
     const sp=dir>0?84:62;
@@ -1905,6 +1955,16 @@ function updateItems(dt, t){
       s.vy-=16*dt;
       s.x+=s.vx*dt; s.z+=s.vz*dt; s.y+=s.vy*dt;
       if(s.y<0.6){ s.y=0.6; s.vy*=-0.42; s.vx*=0.55; s.vz*=0.55; }
+    } else if(s.kind==='oil'){
+      s.mesh.rotation.z+=dt*0.6;
+      if(s.armed>0) s.armed-=dt;
+      for(const k of karts){
+        if(k===s.owner && s.armed>0) continue;
+        if(k.spinT>0) continue;
+        if(Math.hypot(k.x-s.x,k.z-s.z)<1.9 && Math.abs(k.y-s.y)<1.6){ hitKart(k,'oil'); s.dead=true; break; }
+      }
+      if(s.dead){ scene.remove(s.mesh); disposeObj(s.mesh); shots.splice(i,1); }
+      continue;
     } else {
       // الصندوق المتفجر
       s.x+=s.vx*dt; s.z+=s.vz*dt;
@@ -2103,6 +2163,13 @@ function finishRace(){
   $('rBest').textContent=isFinite(k.best)?fmtTime(k.best):'—';
   const sorted=[...karts].sort((a,b)=>b.prog-a.prog);
   $('rList').innerHTML=sorted.map((o,i)=>`<div class="r ${o.isPlayer?'me':''}"><i>${arNum(i+1)}</i><span>${o.ch.n}</span></div>`).join('');
+  const podOrder=[1,0,2];
+  const podH={0:94,1:76,2:60};
+  $('rPod').innerHTML=podOrder.map((slot,ci)=>{
+    const o=sorted[slot]; if(!o) return '<div class="st"></div>';
+    const col='#'+o.ch.body.toString(16).padStart(6,'0');
+    return `<div class="st p${slot+1}" style="height:${podH[slot]}px">${slot===0?'<div class="cup">🏆</div>':''}<div class="av" style="background:${col}">${o.ch.n.slice(0,1)}</div><div class="nm">${o.ch.n}</div></div>`;
+  }).join('');
   stopEngine();
   tone(pos===1?880:520,.3,'triangle',.14,pos===1?1400:400);
   setTimeout(()=>{ $('hud').classList.remove('on'); $('res').classList.add('on'); },700);
@@ -2400,12 +2467,16 @@ window.__g={get state(){return state},
              vF:+playerKart.vF.toFixed(1),head:+playerKart.head.toFixed(2),idx:playerKart.idx,
              lap:playerKart.lap,lat:+playerKart.lat.toFixed(1),item:playerKart.item,
              pos:rankOf(playerKart),surf:playerKart.surf}; },
-  stepSim:(n)=>{ for(let i=0;i<n;i++){ if(playerKart){ const c=aiCtrl(playerKart); playerCtrl.steer=c.steer; playerCtrl.throttle=c.throttle; } for(const k of karts) stepKart(k,FIXED); kartCollisions(); updateItems(FIXED, clock+i*FIXED); raceTime+=FIXED; }
+  stepSim:(n)=>{ for(let i=0;i<n;i++){ if(playerKart && window.__g.auto!==false){ const c=aiCtrl(playerKart); playerCtrl.steer=c.steer; playerCtrl.throttle=c.throttle; } for(const k of karts) stepKart(k,FIXED); kartCollisions(); updateItems(FIXED, clock+i*FIXED); raceTime+=FIXED; }
                  if(playerKart){ const k=playerKart;
                    camPos.set(k.x-Math.sin(k.head)*6,k.y+2.6,k.z-Math.cos(k.head)*6);
                    camLook.set(k.x,k.y+1,k.z); } updateCamera(0.016); }};
 window.__g.ramps=function(){ return RAMPS.map(function(r){return {i0:r.i0,len:r.len,h:r.h,halfW:r.halfW};}); };
 window.__g.skipCount=function(){ state='race'; countT=0; raceTime=0; };
+window.__g.finish=function(){ finishRace(); };
+window.__g.track=function(){ return {N:N,SEGL:SEGL,HW:HW,P:P.map(function(p){return [p.x,p.y,p.z]}),NR:NR.map(function(n){return [n.x,n.z]})}; };
+window.__g.giveKind=function(kind){ const map={rocket:0.05,bomb:0.25,crate:0.42,oil:0.55,nitro:0.66,shield:0.80,ram:0.90,clock:0.97}; const r0=Math.random; Math.random=function(){return map[kind]!==undefined?map[kind]:0.97;}; const box={active:true,respawn:0,mesh:{visible:true}}; giveItem(playerKart,box); Math.random=r0; return playerKart.item||kind; };
+window.__g.input=function(o){ if(!o) return {steer:playerCtrl.steer,throttle:playerCtrl.throttle}; if(o.steer!==undefined) playerCtrl.steer=o.steer; if(o.throttle!==undefined) playerCtrl.throttle=o.throttle; return 1; };
 window.__g.audioInit=function(){ audioInit(); };
 window.__g.muted=function(v){ if(v===undefined) return muted; setMuted(v); return muted; };
 window.__g.level=function(){ return {LEVEL:LEVEL,SFX:SFX,master:master?+master.gain.value.toFixed(3):null}; };
