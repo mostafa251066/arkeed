@@ -232,7 +232,7 @@ const scene = new THREE.Scene();
   t.colorSpace = THREE.SRGBColorSpace;
   scene.background = t;
 })();
-scene.fog = new THREE.FogExp2(NIGHT, 0.0165);
+scene.fog = new THREE.FogExp2(NIGHT, 0.011);
 
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 400);
 camera.position.set(0, 3.45, 6.9);
@@ -429,7 +429,7 @@ function makeSegment(i) {
       b2.position.set(side * (ROAD_W / 2 + 7.5 + w * 1.35), h2 / 2, rnd(-6, 6));
       g.add(b2);
     }
-    if (Math.random() < 0.62) {
+    if (i < 3 || Math.random() < 0.8) {
       const car = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.72, 4.1),
         new THREE.MeshStandardMaterial({ color: pick([0x2a3550, 0x3a2b3f, 0x243b46, 0x3b3a2c]), roughness: 0.55, metalness: 0.35 }));
@@ -459,22 +459,24 @@ for (let i = 0; i < SEG_N; i++) segments.push(makeSegment(i));
 const CITY_SPAN = SEG_N * SEG_LEN;
 
 /* distant skyline so the avenue does not end in black */
-const farMat = new THREE.MeshBasicMaterial({ color: 0x0d1526 });
-for (let i = 0; i < 14; i++) {
-  const h = rnd(30, 78);
-  const w = rnd(10, 22);
+const farMat = new THREE.MeshBasicMaterial({ color: 0x111c33 });
+const skyline = new THREE.Group();
+for (let i = 0; i < 16; i++) {
+  const h = rnd(26, 62);
+  const w = rnd(9, 20);
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 8), farMat);
-  b.position.set(rnd(-70, 70), h / 2, -250 - rnd(0, 40));
-  scene.add(b);
+  b.position.set(rnd(-80, 80), h / 2, -112 - rnd(0, 34));
+  skyline.add(b);
 }
+scene.add(skyline);
 
 /* ---------------- tunnel ---------------- */
-const TUNNEL_CYCLE = 760, TUNNEL_FROM = 430, TUNNEL_LEN = 260;
+const TUNNEL_CYCLE = 420, TUNNEL_FROM = 150, TUNNEL_LEN = 180;
 const tunnel = new THREE.Group();
 scene.add(tunnel);
 const TW = ROAD_W / 2 + 2.2;
 const TH = 9.4;
-const RING_N = 18, RING_GAP = 9;
+const RING_N = 20, RING_GAP = 9;
 const wallMat = new THREE.MeshStandardMaterial({ color: 0x4c5674, roughness: 0.92, metalness: 0.04 });
 const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3a445c, roughness: 1 });
 const stripMat = new THREE.MeshBasicMaterial({ color: 0xffe6b0 });
@@ -482,6 +484,7 @@ const tunnelLights = [];
 for (let i = 0; i < RING_N; i++) {
   const g = new THREE.Group();
   g.position.z = -i * RING_GAP;
+  g.userData.depth = i * RING_GAP;
   for (const sx of [-1, 1]) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, TH, RING_GAP + 0.06), wallMat);
     wall.position.set(sx * TW, TH / 2, 0);
@@ -493,8 +496,8 @@ for (let i = 0; i < RING_N; i++) {
     const strip2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, RING_GAP * 0.3), stripMat);
     strip2.position.set(sx * (TW - 0.34), 1.9, 0);
     g.add(strip2);
-    if (i % 2 === 0) {
-      const pl = new THREE.PointLight(0xffd9a0, 9, 20, 2);
+    if (i % 3 === 0 && (sx > 0) === (i % 2 === 0)) {
+      const pl = new THREE.PointLight(0xffd9a0, 12, 24, 2);
       pl.position.set(sx * (TW - 1.6), TH - 2.6, 0);
       g.add(pl);
       tunnelLights.push(pl);
@@ -511,11 +514,41 @@ for (let i = 0; i < RING_N; i++) {
   g.add(panel);
   tunnel.add(g);
 }
-tunnel.visible = false;
-const TUNNEL_SPAN = RING_N * RING_GAP;
-function inTunnelAt(d) {
+tunnel.visible = true;
+
+/* the tunnel mouth: a real wall with an opening, so the entrance reads from a distance */
+const PW = TW * 2 + 12, PH = TH + 5;
+const portalShape = new THREE.Shape();
+portalShape.moveTo(-PW / 2, 0);
+portalShape.lineTo(PW / 2, 0);
+portalShape.lineTo(PW / 2, PH);
+portalShape.lineTo(-PW / 2, PH);
+portalShape.lineTo(-PW / 2, 0);
+const hole = new THREE.Path();
+hole.moveTo(-TW, 0);
+hole.lineTo(-TW, TH);
+hole.lineTo(TW, TH);
+hole.lineTo(TW, 0);
+hole.lineTo(-TW, 0);
+portalShape.holes.push(hole);
+const portal = new THREE.Mesh(
+  new THREE.ShapeGeometry(portalShape),
+  new THREE.MeshStandardMaterial({ color: 0x39435c, roughness: 0.95, metalness: 0.03, side: THREE.DoubleSide })
+);
+portal.position.y = 0;
+scene.add(portal);
+const portalTop = new THREE.Mesh(
+  new THREE.BoxGeometry(PW, 0.7, 0.8),
+  new THREE.MeshStandardMaterial({ color: 0x59657f, roughness: 0.8 })
+);
+portalTop.position.y = PH;
+scene.add(portalTop);
+/* how far the mouth of the next tunnel is: positive = ahead, negative = already inside */
+function tunnelAhead(d) {
   const m = d % TUNNEL_CYCLE;
-  return m >= TUNNEL_FROM && m < TUNNEL_FROM + TUNNEL_LEN;
+  if (m < TUNNEL_FROM) return TUNNEL_FROM - m;
+  if (m < TUNNEL_FROM + TUNNEL_LEN) return -(m - TUNNEL_FROM);
+  return TUNNEL_CYCLE - m + TUNNEL_FROM;
 }
 
 /* blimp drifting in the far background */
@@ -954,10 +987,6 @@ function update(dt) {
     // world scroll
     for (const o of obstacles) o.g.position.z += dz;
     for (const c of coins) { c.m.position.z += dz; }
-    for (const ring of tunnel.children) {
-      ring.position.z += dz;
-      if (ring.position.z > RING_GAP) ring.position.z -= TUNNEL_SPAN;
-    }
     for (const s of segments) {
       s.position.z += dz;
       if (s.position.z > SEG_LEN) s.position.z -= CITY_SPAN;
@@ -1024,11 +1053,23 @@ function update(dt) {
   if (!G.sliding) rig.position.y = G.y;
   setPose(dt);
 
-  // tunnel zone: lighting and fog change when inside
-  const inside = G.phase !== 'ready' && inTunnelAt(G.distance);
-  tunnel.visible = inside;
+  // tunnel: rings sit at fixed places in the street, so he sees the mouth coming
+  const ahead = tunnelAhead(G.distance);
+  const inside = G.phase !== 'ready' && ahead <= 0 && ahead > -TUNNEL_LEN;
+  for (const ring of tunnel.children) {
+    const z = -(ahead + ring.userData.depth);
+    ring.position.z = z;
+    ring.visible = z < 14 && ring.userData.depth < TUNNEL_LEN + RING_GAP;
+  }
+  const showPortal = ahead > -1.5;
+  portal.visible = showPortal;
+  portalTop.visible = showPortal;
+  if (showPortal) {
+    portal.position.z = -ahead;
+    portalTop.position.z = -ahead;
+  }
   const kk = Math.min(1, dt * 1.6);
-  scene.fog.density = lerp(scene.fog.density, inside ? 0.028 : 0.0165, kk);
+  scene.fog.density = lerp(scene.fog.density, inside ? 0.022 : 0.011, kk);
   hemi.intensity = lerp(hemi.intensity, inside ? 0.85 : 1.85, kk);
   amb.intensity = lerp(amb.intensity, inside ? 0.3 : 0.55, kk);
   key.intensity = lerp(key.intensity, inside ? 0.5 : 2.15, kk);
@@ -1101,6 +1142,7 @@ function update(dt) {
   if (anyPart) pGeo.attributes.position.needsUpdate = true;
   pMat.opacity = 0.95;
 
+  skyline.position.z = camera.position.z;
   // blimp drift
   blimp.position.x = Math.sin(performance.now() * 0.00006) * 30 - 6;
   blimp.position.y = 44 + Math.sin(performance.now() * 0.0004) * 1.4;
