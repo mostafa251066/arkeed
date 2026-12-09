@@ -687,14 +687,14 @@ scene.add(camera);
   mk(new THREE.BoxGeometry(0.03, 0.03, 0.06), metal, 0, -0.022, -1.14);
   mk(new THREE.BoxGeometry(0.095, 0.105, 0.17), glove, 0.005, -0.145, -0.25, 0.28);
   mk(new THREE.BoxGeometry(0.095, 0.1, 0.19), glove, -0.005, -0.085, -0.66, -0.06);
-  viewModel.scale.setScalar(0.56);
-  viewModel.position.set(0.175, -0.115, -0.5);
-  viewModel.rotation.y = -0.05;
+  viewModel.scale.setScalar(0.74);
+  viewModel.position.set(0.2, -0.17, -0.44);
+  viewModel.rotation.set(-0.015, -0.045, 0.03);
   const gunLight = new THREE.PointLight(0xfff2dc, 1.6, 3.0, 2);
   gunLight.position.set(0.3, 0.25, 0.35);
   camera.add(gunLight);
 }
-const VM_BASE = { x: 0.175, y: -0.115, z: -0.5 };
+const VM_BASE = { x: 0.2, y: -0.17, z: -0.44 };
 let vmRecoil = 0, vmBob = 0;
 
 /* ---------- game state ---------- */
