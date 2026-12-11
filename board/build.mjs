@@ -24,7 +24,6 @@ if (problems.length) {
   process.exit(1);
 }
 
-const inline = JSON.stringify(data);
 
 const TEMPLATE = `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -171,7 +170,7 @@ footer{margin-top:18px;font-size:11.5px;color:#6f7b87;line-height:1.8;text-align
   </div>
 </div>
 <script>
-var INLINE = __DATA__;
+var DATA = null;
 
 function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
@@ -279,12 +278,11 @@ function renderSheet(data, id){
   document.getElementById('sheetBody').scrollTop = 0;
 }
 
-var DATA = INLINE;
 var sheet = document.getElementById('sheet');
 var openId = null;
 
 function openSheet(id, push){
-  if(!deptById(DATA, id)) return;
+  if(!DATA || !deptById(DATA, id)) return;
   openId = id;
   renderSheet(DATA, id);
   sheet.classList.add('open');
@@ -316,29 +314,26 @@ document.addEventListener('click', function(e){
 window.addEventListener('popstate', function(){ closeSheet(); });
 window.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ closeSheet(); } });
 
-renderHome(DATA);
-(function(){
+// الصفحة بتقرا data.json عند الفتح، فملف البيانات هو المصدر الوحيد
+document.getElementById('app').innerHTML = '<div class="wrap"><p class="none">بيتحمّل…</p></div>';
+fetch('data.json', {cache:'no-store'}).then(function(r){
+  if(!r.ok) throw new Error('http ' + r.status);
+  return r.json();
+}).then(function(d){
+  if(!d || !d.departments || !d.departments.length) throw new Error('bad data');
+  DATA = d;
+  renderHome(DATA);
   var m = /(?:^|[#&])d=([a-z0-9_-]+)/i.exec(location.hash || '');
   if(m){ openSheet(m[1], false); }
-})();
-
-// لو data.json اتغيّر من غير rebuild، الصفحة بتقراه وتتحدّث لوحدها
-if(location.protocol !== 'file:'){
-  fetch('data.json', {cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(fresh){
-    if(!fresh || !fresh.departments) return;
-    var changed = JSON.stringify(fresh) !== JSON.stringify(DATA);
-    if(!changed) return;
-    DATA = fresh;
-    renderHome(DATA);
-    if(openId) renderSheet(DATA, openId);
-  }).catch(function(){});
-}
+}).catch(function(){
+  document.getElementById('app').innerHTML = '<div class="wrap"><p class="none">مش قادر أقرا بيانات اللوحة (data.json). جرّب تحديث الصفحة.</p></div>';
+});
 </script>
 </body>
 </html>
 `;
 
-const html = TEMPLATE.replace('__DATA__', inline);
+const html = TEMPLATE;
 writeFileSync(outPath, html, 'utf8');
 console.log('تم بناء index.html — ' + data.departments.length + ' مديرين، ' +
   data.departments.reduce((a, d) => a + (d.wants || []).length, 0) + ' حاجة مستنية منك، ' +
