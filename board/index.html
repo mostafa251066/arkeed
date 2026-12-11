@@ -239,9 +239,11 @@ function renderSheet(data, id){
 var DATA = INLINE;
 var sheet = document.getElementById('sheet');
 var openId = null;
+var savedY = 0;
 
 function openSheet(id, push){
   if(!deptById(DATA, id)) return;
+  if(!openId){ savedY = window.scrollY || 0; }
   openId = id;
   renderSheet(DATA, id);
   sheet.classList.add('open');
@@ -257,6 +259,8 @@ function closeSheet(){
   sheet.classList.remove('open');
   sheet.setAttribute('aria-hidden','true');
   document.body.classList.remove('locked');
+  var y = savedY;
+  requestAnimationFrame(function(){ window.scrollTo(0, y); });
 }
 
 document.addEventListener('click', function(e){
