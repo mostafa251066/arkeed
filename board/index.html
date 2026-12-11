@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0d">
+<title>مجلس الإدارة — الشغل بتاعنا</title>
+<style>
+:root{
+  --bg:#0a0b0d; --panel:#12161a; --panel2:#171d23; --line:#242c34;
+  --txt:#e9edf1; --muted:#93a0ac; --mint:#6ee7b7; --amber:#f5c451; --blue:#8fb8ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--txt);
+  font:16px/1.8 system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
+  -webkit-text-size-adjust:100%;
+  overflow-wrap:anywhere; word-break:normal;
+}
+body.locked{overflow:hidden}
+.wrap{max-width:580px;margin:0 auto;padding:16px 14px calc(36px + env(safe-area-inset-bottom))}
+a{color:var(--blue);text-decoration:none}
+
+/* الهيدر */
+.kicker{font-size:12px;letter-spacing:.5px;color:var(--muted);margin-bottom:10px}
+.owner{display:flex;align-items:center;gap:12px;background:linear-gradient(180deg,#151b21,#10151a);
+  border:1px solid var(--line);border-radius:18px;padding:14px}
+.avatar{width:44px;height:44px;border-radius:14px;background:#1d2630;color:var(--txt);
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;flex:0 0 auto}
+.owner-name{font-size:19px;font-weight:700;line-height:1.4}
+.owner-role{font-size:12.5px;color:var(--muted);line-height:1.6}
+.chair{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-inline-start:3px solid var(--mint);
+  border-radius:18px;padding:14px}
+.chair-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.chair-head strong{font-size:17px}
+.tag{font-size:11.5px;color:#0a0b0d;background:var(--mint);border-radius:999px;padding:2px 9px;font-weight:700}
+.chair p{margin:0 0 8px;font-size:14.5px;color:#cfd8e0;line-height:1.85}
+.chair p:last-child{margin-bottom:0}
+
+/* مستني منك */
+.waiting{margin-top:14px;background:#15120a;border:1px solid #3a2f14;border-radius:18px;padding:14px}
+.waiting-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-bottom:10px}
+.waiting-head .count{background:var(--amber);color:#1a1405;border-radius:999px;padding:0 8px;font-size:12.5px;line-height:20px}
+.witem{display:block;width:100%;text-align:right;font:inherit;color:inherit;background:transparent;border:0;
+  border-top:1px solid #2b2413;padding:10px 0;cursor:pointer}
+.witem:first-of-type{border-top:0;padding-top:2px}
+.witem:active{opacity:.7}
+.wdept{display:block;font-size:11.5px;color:var(--amber);margin-bottom:2px}
+.wtext{display:block;font-size:14px;color:#e4e9ee;line-height:1.75}
+.witem .go{font-size:11.5px;color:var(--muted);margin-inline-start:4px}
+
+/* روابط سريعة */
+.quick{display:flex;gap:8px;overflow-x:auto;padding:14px 0 4px;-webkit-overflow-scrolling:touch}
+.quick a{flex:0 0 auto;font-size:13px;color:#cfd8e0;background:var(--panel2);border:1px solid var(--line);
+  border-radius:999px;padding:7px 14px;white-space:nowrap}
+
+/* الكروت */
+.cards{margin-top:12px}
+.card{display:block;width:100%;text-align:right;font:inherit;color:inherit;cursor:pointer;
+  background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px;
+  transition:transform .12s ease, border-color .12s ease}
+.card:active{transform:scale(.995);border-color:#33404c}
+.card-top{display:flex;align-items:center;gap:9px;margin-bottom:7px}
+.icon{width:28px;height:28px;border-radius:9px;background:#1d2630;display:flex;align-items:center;
+  justify-content:center;font-size:13px;color:var(--mint);flex:0 0 auto}
+.cname{font-weight:700;font-size:16.5px;flex:1 1 auto}
+.badge{font-size:11.5px;font-weight:700;color:#1a1405;background:var(--amber);border-radius:999px;padding:1px 8px;flex:0 0 auto}
+.state{font-size:14px;color:#c8d2db;line-height:1.8}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:9px;
+  font-size:11.5px;color:var(--muted)}
+.more{color:var(--mint)}
+
+/* الشريط الجانبي + الفوتر */
+.side{margin-top:4px;background:var(--panel);border:1px dashed #2f3a44;border-radius:16px;padding:12px 14px}
+.side b{font-size:14px}
+.side span{display:block;font-size:12.5px;color:var(--muted);line-height:1.75;margin-top:3px}
+footer{margin-top:18px;font-size:11.5px;color:#6f7b87;line-height:1.8;text-align:center}
+
+/* الشيت */
+.sheet{position:fixed;inset:0;z-index:50;display:none}
+.sheet.open{display:block}
+.sheet-bg{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.panel{position:absolute;inset-inline:0;bottom:0;max-height:92vh;display:flex;flex-direction:column;
+  background:#0d1115;border-top:1px solid #2b343d;border-radius:22px 22px 0 0;
+  animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:translateY(0);opacity:1}}
+.panel-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #1d242b;
+  position:sticky;top:0;background:#0d1115;border-radius:22px 22px 0 0;z-index:2}
+.back{font:inherit;font-size:14px;color:var(--mint);background:#16201b;border:1px solid #264437;
+  border-radius:12px;padding:6px 14px;cursor:pointer}
+.panel-title{flex:1 1 auto;min-width:0}
+.panel-title b{display:block;font-size:16px;line-height:1.5}
+.panel-title span{display:block;font-size:11.5px;color:var(--muted)}
+.panel-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px calc(26px + env(safe-area-inset-bottom))}
+.block{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.block h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.2px}
+.block ul{margin:0;padding:0;list-style:none}
+.block li{position:relative;padding-inline-start:16px;font-size:14px;line-height:1.85;margin-bottom:8px;color:#dfe6ec}
+.block li:last-child{margin-bottom:0}
+.block li:before{content:"•";position:absolute;inset-inline-start:0;color:#5b6875}
+.block.missing{border-inline-start:3px solid #7d6a3a}
+.block.wants{border-inline-start:3px solid var(--amber);background:#15120a}
+.block.wants li:before{color:var(--amber)}
+.block.working{border-inline-start:3px solid var(--mint)}
+.block.working li:before{color:var(--mint)}
+.none{font-size:14px;color:#7f8b96;margin:0}
+.pipe li{display:flex;flex-direction:column;gap:2px;padding-inline-start:0;margin-bottom:10px}
+.pipe li:before{content:none}
+.pipe .pn{font-size:14px;color:#dfe6ec}
+.pipe .ps{font-size:12.5px;color:var(--muted);line-height:1.7}
+.pipe .ps.unknown{color:#8a7a5e}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.links a{font-size:13px;background:#16202a;border:1px solid #26333f;border-radius:999px;padding:6px 13px}
+.upd{font-size:11.5px;color:#6f7b87;text-align:center;margin-top:2px}
+@media (prefers-reduced-motion:reduce){.panel{animation:none}.card{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="sheet" id="sheet" aria-hidden="true">
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheetName">
+    <div class="panel-head">
+      <button class="back" data-close="1" type="button">رجوع</button>
+      <div class="panel-title"><b id="sheetName"></b><span id="sheetMgr"></span></div>
+    </div>
+    <div class="panel-body" id="sheetBody"></div>
+  </div>
+</div>
+<script>
+var INLINE = {"version":1,"updated":"2026-12-11","updated_label":"الجمعة ١١ ديسمبر ٢٠٢٦، ٢:٣٠ م","owner":{"name":"مصطفى","role":"صاحب الشغل — القرار الكبير في إيدك"},"chairman":{"name":"Instinct","role":"رئيس مجلس الإدارة","summary":["قناتين محتوى، كتب على أمازون وجامرود، خدمة على كفيل، تسويق مجاني، وموقع ألعاب. الشغل بيمشي كل يوم من غير ما تتابع كل خطوة.","النهاردة يوتيوب قافل الرفع (حد يومي)، فكل الجاهز هينزل بكرة ٦ بالليل. اللي محتاج منك موافقات على حاجات جاهزة."]},"quick":[{"label":"نيون لوب","url":"https://www.youtube.com/channel/UCzvzkxQvE-G7hhZtpHQpXJg"},{"label":"قناة الأطفال","url":"https://www.youtube.com/channel/UCw6dZM-CT3-6ghABu5vQp0A"},{"label":"انستجرام","url":"https://www.instagram.com/kitty.corner.kids/"},{"label":"جامرود","url":"https://mostafahesham1.gumroad.com/"},{"label":"أركيد","url":"https://mostafa251066.github.io/arkeed/"}],"departments":[{"id":"neon-loop","name":"نيون لوب","manager":"مدير قناة نيون لوب","icon":"▶","state":"الرفع على يوتيوب مقفول النهاردة (حد يومي). كل اللي جاهز هينزل بكرة ٦ بالليل.","missing":["الرفع نفسه: يوتيوب رافض يرفع لحد بكرة الصبح. القناة سليمة ومفيش عليها مخالفات.","ستايل قصص الأنبياء (يوسف) لسه محتاج موافقتك قبل ما نكمل.","صوت التلاوة: المنشاوي أقل خطر من العفاسي، بس مش مضمون ١٠٠٪ — بنكتب المصدر مع كل آية."],"wants":["شوف غزوة أحد (الحلقة ٢، ٨ دقايق) وقولي موافق ولا في تعديل.","فيديو «٧ مشاريع مملة» موافق ينزل بكرة ٦؟","عيّنات يوسف التلاتة عاجبينك؟ الستايل يمشي؟"],"working":["حلقة الخندق بعد أحد، على نفس ترتيب سلسلة الغزوات.","شورت الواقعة جاهز بصوت المنشاوي ومستني الرفع يفتح.","جدول الأسبوع: كل يوم شورت آية أو دعاء + شورت واحد. السبت معارك، الأحد نفس، الاتنين تحفيز، التلات قصص أنبياء، الأربع من القنوات المرجعية، الخميس حقائق علمية."],"pipeline":[{"name":"سلسلة الغزوات: بدر، أحد، الخندق","status":"بدر نزل ٨ ديسمبر، أحد جاهز ومستني رأيك، الخندق في التنفيذ"},{"name":"قصص الأنبياء — يوسف","status":"٣ عيّنات صور جاهزة، مستنية موافقتك على الستايل"},{"name":"شورتات الإعجاز (الواقعة)","status":"جاهز بصوت المنشاوي، مستني الرفع"},{"name":"علم النفس والتحفيز","status":"شورتات دورية، فيديو التحفيز بكرة ٦"},{"name":"آيات ودعاء على صور طبيعة","status":"شورت يومي، بيتنشر مع باقي الجدول"},{"name":"فيديو الكائنات","status":"غير معروف — مش موقوف عندنا بطلب منك، بس حالته مش مسجلة"}],"updated":"النهاردة ٢:٣٠ م","links":[{"label":"القناة","url":"https://www.youtube.com/channel/UCzvzkxQvE-G7hhZtpHQpXJg"}]},{"id":"kids","name":"قناة الأطفال","manager":"مدير قناة الأطفال (Kitty Learns)","icon":"★","state":"قناة صغيرة بتنزل فيديو كل يومين. النهاردة بنعيد أغنية الحروف ونعمل الفاتحة للأطفال.","missing":["أغنية الحروف: الكلمات فيها أكلات الحيوانات ما بتاكلهاش (تمساح بيحب تفاح)، لازم تتصلح الأول.","الصوت: تسجيل منة هو المضمون، والغنا AI المجاني مش مرخّص للاستخدام التجاري.","قناة لسه صغيرة: مشتركين قليلين، والنمو محتاج وقت وفيديو كل يوم."],"wants":["عيّنة الفاتحة الجديدة (كاركتر بيقول والطفل يردد) محتاجة رأيك.","حكاية سارة تطلع ٣ أجزاء، جزء كل يوم، دقيقة لكل جزء — ماشي؟"],"working":["إعادة بناء أغنية الحروف بكلمات منطقية.","فيديو سورة الفاتحة للأطفال بنفس كاركتر القناة.","حكاية سارة: الشغل ماشي على ٣ شوتات في اليوم (Flow + Leonardo)."],"pipeline":[{"name":"سورة الفاتحة للأطفال","status":"في التنفيذ دلوقتي — عيّنة جديدة هتوصلك"},{"name":"أغنية الحروف (28 حرف)","status":"بتتعاد من الأول، الكلمات بتتصلح"},{"name":"قصص لولو — الموسم الأول","status":"حلقتين نزلوا (صندوق جدو، النجمة اللي وقعت)، موضوع الحلقة ٣ لسه محتاج اختيارك"},{"name":"أغاني الأرقام وأعضاء الجسم","status":"مستنية ما يخلص ستايل الأغاني الجديد"},{"name":"كتب تلوين: الأرقام والتلوين بالرقم وولايات أمريكا","status":"غير معروف — مش مسجل عندنا حالة"},{"name":"كتب حكايات الأطفال (بطة، ثعلوب، عمر وسلمى)","status":"ملفات PDF جاهزة، موقوفة لحد ما نصلّح الحكايات"}],"updated":"النهاردة","links":[{"label":"القناة","url":"https://www.youtube.com/channel/UCw6dZM-CT3-6ghABu5vQp0A"}]},{"id":"books","name":"أمازون وجامرود","manager":"مدير الكتب والمتجر (Layan Books)","icon":"▤","state":"كتاب سارة عربي ١ في مراجعة أمازون. الرفع الجديد بيفتح يوم الحد.","missing":["رفع أمازون واقف على العدّاد الأسبوعي (٢ عنوان في الأسبوع) — بيفتح يوم الحد.","غلاف نسخة المقص الملوّنة لسه محتاج اختيارك.","المشكلة مش في الكتب، المشكلة إن محدش بيشوفها: مفيش زيارات ولا مراجعات."],"wants":["فكّرك يوم الحد بالرفع: سارة عربي ٢، سارة إنجليزي ١، نسخة الكريسماس ٥٠ صفحة، وكتاب Remember When.","اختار غلاف كتب المقص الملوّنة: A ولا B."],"working":["تجهيز ملفات الرفع للحد.","تحسين وصف المنتجات على جامرود.","نسخة عربي وإنجليزي من حكاية سارة تخدم الكتاب والفيديو مع بعض."],"pipeline":[{"name":"كتب سارة التلاتة على أمازون (عن طريق منة)","status":"عربي ١ في المراجعة، عربي ٢ وإنجليزي ١ جاهزين للحد"},{"name":"متجر جامرود (Layan Books)","status":"شغال وفيه المنتجات، مفيش زيارات"},{"name":"فيديوهات كتب سارة","status":"الجزء الأول في التنفيذ"},{"name":"ليه كتب أمازون مش بتتباع","status":"مفتوح: مش بتظهر في نتائج البحث، والحل ظهور من بره (ريلز وبينز)"},{"name":"نسخة الكريسماس ٥٠ صفحة + Remember When","status":"جاهزين للرفع يوم الحد"}],"updated":"النهاردة","links":[{"label":"متجر جامرود","url":"https://mostafahesham1.gumroad.com/"},{"label":"كتاب على أمازون","url":"https://www.amazon.com/dp/B0HTCW668N"}]},{"id":"kafiil","name":"كفيل","manager":"مدير الفريلانس (كفيل وخمسات)","icon":"✎","state":"الخدمة الأولى مرفوعة ومستنية مراجعة إدارة كفيل. من غير البطاقة مفيش شغل هيجيلك.","missing":["صورة البطاقة مش مرفوعة على كفيل، ودي اللي بتوقف قبول الحساب.","البورتفوليو: اتقبلت صورة واحدة من ٦ بسبب حد الرفع.","البايو لسه مش مكتوب، والخدمات الجاية مش متجهزة.","خمسات واقف: عايز توثيق هوية وامتحان بفلوس."],"wants":["ارفع صورة بطاقتك على كفيل من الموبايل.","ابعتلي ٥ صور شغل لو تحب أجهزهم بورتفوليو جاهز."],"working":["متابعة مراجعة الخدمة. آخر تحديث عندنا ٧ ديسمبر، والحالة الحالية غير معروفة.","تجهيز نصوص البايو والخدمات الجاية."],"pipeline":[{"name":"أول أوردر مدفوع على كفيل","status":"مستني: البطاقة + قبول الخدمة"},{"name":"خمسات","status":"الحساب موجود، الخدمات موقوفة لحد ما فلوس تدخل"},{"name":"أبورك (Upwork)","status":"موقوف، محتاج فلوس connects"}],"updated":"آخر تحديث ٩ ديسمبر","links":[{"label":"كفيل","url":"https://kafiil.com"}]},{"id":"marketing","name":"التسويق","manager":"مدير التسويق الرقمي","icon":"◎","state":"انستجرام رجع يشتغل من المتصفح النهاردة، وفيه ريل كل يوم ٦. بينترست شغال، وتيك توك على منة.","missing":["انستجرام عنده ٠ متابع، فالريل بينزل ومحدش شايفه — محتاج جمهور من مكان تاني.","تيك توك مش من إيدي، منة اللي بترفع — التنسيق بياخد وقت.","كله مجاني: مفيش إعلانات مدفوعة."],"wants":["شوف ريل النهاردة قبل ٦ وقولي ينزل ولا لأ."],"working":["ريل يومي على انستجرام الساعة ٦ بالليل.","بين لكل كتاب على بينترست.","ريلز تيك توك مع منة، ونفس الفيديو بيتنشر على أكتر من منصة."],"pipeline":[{"name":"ريل الأطفال اليومي على انستجرام","status":"النهاردة ٦، مستني موافقتك"},{"name":"بينز لكل كتاب على بينترست","status":"شغال، بين لكل كتاب"},{"name":"تيك توك لحد ١٠٠٠ متابع","status":"ماشي بالريلز، منة اللي بترفع"},{"name":"ريل تشويقي للكتب اللي نازلة","status":"غير معروف — مش مسجل عندنا حالة"},{"name":"ريلز الأبوة والأمومة","status":"فيه ريل إنجليزي جاهز، رأيك وأي منصة لسه"},{"name":"صفحتك الشخصية","status":"غير معروف — مش مسجل عندنا حالة"}],"updated":"النهاردة","links":[{"label":"انستجرام","url":"https://www.instagram.com/kitty.corner.kids/"},{"label":"تيك توك","url":"https://www.tiktok.com/@kitty.corner.kids"}]},{"id":"ideas","name":"أفكار جديدة تجيب فلوس","manager":"مدير الأفكار والأدوات","icon":"✦","state":"بنختبر فكرة أو أداة كل يوم قبل ما ندخل فيها. النهاردة: أدوات فيديو مجانية تزوّد سرعة الشغل.","missing":["سقف الأدوات المجانية قليل: Flow شوتين في اليوم + Leonardo شوت = حوالي ٢٦ ثانية حركة جديدة يوميًا.","الأدوات اللي بتزود الإنتاج بفلوس، والقرار مش متاخد.","أي فكرة جديدة لسه محتاجة تجربة صغيرة قبل ما نصرف عليها وقت."],"wants":["قرار: نستنى Flow يفضى (ببلاش، حوالي أسبوع) ولا نجيب Dreamina بـ٥ دولار الشهر الأول وبعدها ١٥؟"],"working":["حساب Leonardo اتفتح ببلاش من غير كارت واتجرب على رسمة من سارة.","شورت معلومات اقتصادية اتضاف للخطة اليومية.","حكاية سارة كفيديو بيبيع الكتاب، مش بس حكاية."],"pipeline":[{"name":"متابع الترندات اللي بيجيب أفكار منتجات","status":"شغال، بيغذي قايمة المنتجات الجديدة"},{"name":"طريقة مكسب يوتيوب من الفيديو المرجعي","status":"اتكلمنا فيها، لسه مش مطبقة"},{"name":"Muse (ميتا)","status":"موقوف: محتاج جيميل جديد و VPN، ومش متاح في مصر"},{"name":"شورتات Flow المجانية","status":"بنجرب سقفها كل يوم"}],"updated":"النهاردة","links":[]},{"id":"games","name":"الألعاب","manager":"مدير موقع أركيد","icon":"▣","state":"موقع أركيد شغال وفيه ١٧ لعبة. لعبة النملة نزلت امبارح ومستنية تجربتك.","missing":["الصفحة الرئيسية بتعرض لعبة واحدة بس (برج الكتب)، مفيش قايمة تشوف منها كل الألعاب.","اللعب أونلاين موجود في ألعاب قليلة بس (دومينو، ضامة، سلم وثعبان).","الجرافيك 3D لسه مش في كل لعبة."],"wants":["جرّب لعبة النملة على موبايلك وقولي شغالة ولا لأ.","تحب أعمل صفحة رئيسية فيها كل الألعاب كقايمة؟"],"working":["الألعاب الجاية في القايمة: لودو، شطرنج، كونكت فور.","تحسين الجرافيك واللعب أونلاين.","لعبة النملة منشورة ومتاحة على اللينك."],"pipeline":[{"name":"موقع أركيد","status":"شغال، ١٧ لعبة على لينك واحد"},{"name":"لعبة كرة القدم (football11)","status":"منشورة"},{"name":"لعبة كولوني (Colony Flow-style)","status":"غير معروف — مش مسجل عندنا حالة"},{"name":"لعبة جري على طريقة Crash (شوارع)","status":"منشورة، بتتحسن"},{"name":"لعبة تصويب من منظور أول (كاونتر)","status":"اتعاد بناؤها، نزولها مستني موافقتك"},{"name":"لعبة جديدة كل يوم","status":"الوتيرة الحالية أبطأ من كده، بنحاول نلحقها"}],"updated":"امبارح","links":[{"label":"الموقع","url":"https://mostafa251066.github.io/arkeed/"},{"label":"النملة","url":"https://mostafa251066.github.io/arkeed/namla.html"},{"label":"دومينو 3D","url":"https://mostafa251066.github.io/arkeed/dominoes3d.html"},{"label":"فلفل","url":"https://mostafa251066.github.io/arkeed/felfel.html"},{"label":"شوارع","url":"https://mostafa251066.github.io/arkeed/streets.html"}]}],"side":{"name":"بوت الذهب","note":"شغل خاص بك، مش داخل أي مدير. ديمو بس — مش بيشتغل بفلوس حقيقية، ومحتاج جهازك مفتوح."},"footer":"اللوحة دي بتتحدّث كل يوم بالليل. كل حاجة فيها من ملف واحد اسمه data.json، والسكريبت build.mjs بيبني الصفحة منه."};
+
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function list(items, emptyText){
+  if(!items || !items.length){ return '<p class="none">' + esc(emptyText) + '</p>'; }
+  return '<ul>' + items.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
+}
+function deptById(data, id){
+  for(var i=0;i<data.departments.length;i++){ if(data.departments[i].id === id) return data.departments[i]; }
+  return null;
+}
+
+function renderHome(data){
+  var waitTotal = 0;
+  data.departments.forEach(function(d){ waitTotal += (d.wants || []).length; });
+
+  var h = '<div class="wrap">';
+  h += '<div class="kicker">لوحة مجلس الإدارة</div>';
+
+  h += '<div class="owner"><div class="avatar">' + esc((data.owner.name || 'م').slice(0,1)) + '</div><div>';
+  h += '<div class="owner-name">' + esc(data.owner.name) + '</div>';
+  h += '<div class="owner-role">' + esc(data.owner.role) + '</div></div></div>';
+
+  h += '<div class="chair"><div class="chair-head"><span class="tag">' + esc(data.chairman.role) + '</span>';
+  h += '<strong>' + esc(data.chairman.name) + '</strong></div>';
+  (data.chairman.summary || []).forEach(function(p){ h += '<p>' + esc(p) + '</p>'; });
+  h += '</div>';
+
+  if(waitTotal){
+    h += '<div class="waiting"><div class="waiting-head">مستني منك<span class="count">' + waitTotal + '</span></div>';
+    data.departments.forEach(function(d){
+      (d.wants || []).forEach(function(w){
+        h += '<button class="witem" type="button" data-open="' + esc(d.id) + '">';
+        h += '<span class="wdept">' + esc(d.name) + '</span>';
+        h += '<span class="wtext">' + esc(w) + '</span></button>';
+      });
+    });
+    h += '</div>';
+  }
+
+  if(data.quick && data.quick.length){
+    h += '<div class="quick">';
+    data.quick.forEach(function(q){
+      h += '<a href="' + esc(q.url) + '" target="_blank" rel="noopener">' + esc(q.label) + '</a>';
+    });
+    h += '</div>';
+  }
+
+  h += '<div class="cards">';
+  data.departments.forEach(function(d){
+    var n = (d.wants || []).length;
+    h += '<button class="card" type="button" data-open="' + esc(d.id) + '">';
+    h += '<div class="card-top"><span class="icon">' + esc(d.icon || '•') + '</span>';
+    h += '<span class="cname">' + esc(d.name) + '</span>';
+    if(n){ h += '<span class="badge">' + n + ' مستني منك</span>'; }
+    h += '</div>';
+    h += '<div class="state">' + esc(d.state) + '</div>';
+    h += '<div class="meta"><span>آخر تحديث: ' + esc(d.updated) + '</span><span class="more">التفاصيل ›</span></div>';
+    h += '</button>';
+  });
+  h += '</div>';
+
+  if(data.side && data.side.name){
+    h += '<div class="side"><b>' + esc(data.side.name) + '</b><span>' + esc(data.side.note) + '</span></div>';
+  }
+
+  h += '<footer>' + esc(data.footer) + '<br>آخر تحديث للوحة: ' + esc(data.updated_label) + '</footer>';
+  h += '</div>';
+
+  document.getElementById('app').innerHTML = h;
+}
+
+function renderSheet(data, id){
+  var d = deptById(data, id);
+  if(!d) return;
+  document.getElementById('sheetName').textContent = d.name;
+  document.getElementById('sheetMgr').textContent = d.manager || '';
+
+  var b = '';
+  b += '<div class="block missing"><h3>ايه الناقص عندي</h3>' + list(d.missing, 'مفيش حاجة ناقصة.') + '</div>';
+  b += '<div class="block wants"><h3>عايز منك</h3>' + list(d.wants, 'لا شيء مطلوب منك.') + '</div>';
+  b += '<div class="block working"><h3>بيعمل ايه دلوقتي</h3>' + list(d.working, 'مفيش شغل جاري دلوقتي.') + '</div>';
+
+  if(d.pipeline && d.pipeline.length){
+    b += '<div class="block"><h3>شغل مفتوح</h3><ul class="pipe">';
+    d.pipeline.forEach(function(p){
+      var unk = /^غير معروف/.test(p.status || '');
+      b += '<li><span class="pn">' + esc(p.name) + '</span><span class="ps' + (unk ? ' unknown' : '') + '">' + esc(p.status) + '</span></li>';
+    });
+    b += '</ul></div>';
+  }
+
+  if(d.links && d.links.length){
+    b += '<div class="block"><h3>روابط</h3><div class="links">';
+    d.links.forEach(function(l){ b += '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + '</a>'; });
+    b += '</div></div>';
+  }
+
+  b += '<div class="upd">آخر تحديث: ' + esc(d.updated) + '</div>';
+  document.getElementById('sheetBody').innerHTML = b;
+  document.getElementById('sheetBody').scrollTop = 0;
+}
+
+var DATA = INLINE;
+var sheet = document.getElementById('sheet');
+var openId = null;
+
+function openSheet(id, push){
+  if(!deptById(DATA, id)) return;
+  openId = id;
+  renderSheet(DATA, id);
+  sheet.classList.add('open');
+  sheet.setAttribute('aria-hidden','false');
+  document.body.classList.add('locked');
+  if(push !== false){
+    try{ history.pushState({sheet:id}, '', '#d=' + id); }catch(e){}
+  }
+}
+function closeSheet(){
+  if(!openId) return;
+  openId = null;
+  sheet.classList.remove('open');
+  sheet.setAttribute('aria-hidden','true');
+  document.body.classList.remove('locked');
+}
+
+document.addEventListener('click', function(e){
+  var t = e.target.closest('[data-open]');
+  if(t){ e.preventDefault(); openSheet(t.getAttribute('data-open'), true); return; }
+  var c = e.target.closest('[data-close]');
+  if(c){
+    e.preventDefault();
+    if(history.state && history.state.sheet){ history.back(); }
+    else { closeSheet(); try{ history.replaceState(null,'',location.pathname + location.search); }catch(err){} }
+  }
+});
+
+window.addEventListener('popstate', function(){ closeSheet(); });
+window.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ closeSheet(); } });
+
+renderHome(DATA);
+(function(){
+  var m = /(?:^|[#&])d=([a-z0-9_-]+)/i.exec(location.hash || '');
+  if(m){ openSheet(m[1], false); }
+})();
+
+// لو data.json اتغيّر من غير rebuild، الصفحة بتقراه وتتحدّث لوحدها
+if(location.protocol !== 'file:'){
+  fetch('data.json', {cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(fresh){
+    if(!fresh || !fresh.departments) return;
+    var changed = JSON.stringify(fresh) !== JSON.stringify(DATA);
+    if(!changed) return;
+    DATA = fresh;
+    renderHome(DATA);
+    if(openId) renderSheet(DATA, openId);
+  }).catch(function(){});
+}
+</script>
+</body>
+</html>
