@@ -98,7 +98,7 @@ a{color:var(--blue);text-decoration:none}
 .node-chair .chair-head{margin-bottom:0}
 .node-chair p{margin:7px 0 0;font-size:13px;color:#cfd8e0;line-height:1.75}
 .branch{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:24px 12px;padding-top:24px}
-.branch:before{content:"";position:absolute;top:0;left:25%;right:25%;height:2px;background:#2b343d}
+.branch:before{content:"";position:absolute;top:0;left:calc(25% - 3px);right:calc(25% - 3px);height:2px;background:#2b343d}
 .node{position:relative;display:flex;flex-direction:column;gap:6px;text-align:right;font:inherit;color:inherit;
   cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:11px;
   transition:transform .12s ease, border-color .12s ease}
