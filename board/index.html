@@ -69,13 +69,16 @@ a{color:var(--blue);text-decoration:none}
   border-radius:18px;padding:12px 14px}
 .node-chair .chair-head{margin-bottom:0}
 .node-chair p{margin:7px 0 0;font-size:13px;color:#cfd8e0;line-height:1.75}
-.branch{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:24px 12px;padding-top:24px}
-.branch:before{content:"";position:absolute;top:0;left:calc(25% - 3px);right:calc(25% - 3px);height:2px;background:#2b343d}
+.branch{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:10px 20px}
+.branch:before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#2b343d}
 .node{position:relative;display:flex;flex-direction:column;gap:6px;text-align:right;font:inherit;color:inherit;
   cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:11px;
   transition:transform .12s ease, border-color .12s ease}
 .node:active{transform:scale(.995);border-color:#3a4a58}
-.node:before{content:"";position:absolute;top:-24px;left:calc(50% - 1px);width:2px;height:24px;background:#2b343d}
+.node:nth-child(odd):before{content:"";position:absolute;top:50%;left:-10px;width:10px;height:2px;margin-top:-1px;background:#2b343d}
+.node:nth-child(even):before{content:"";position:absolute;top:50%;right:-10px;width:10px;height:2px;margin-top:-1px;background:#2b343d}
+.node.wide{grid-column:1 / -1;justify-self:center;width:66%}
+.node.wide:before{content:none}
 .node-top{display:flex;align-items:center;gap:7px}
 .icon{width:24px;height:24px;border-radius:8px;background:#1d2630;display:flex;align-items:center;
   justify-content:center;font-size:12px;color:var(--mint);flex:0 0 auto}
@@ -154,6 +157,18 @@ function list(items, emptyText){
   if(!items || !items.length){ return '<p class="none">' + esc(emptyText) + '</p>'; }
   return '<ul>' + items.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
 }
+function briefOf(d){
+  var s = String(d.brief || d.state || '');
+  var m = /^[^.!؟]{8,60}/.exec(s);
+  if(m){ s = m[0]; }
+  if(s.length > 46){
+    var cut = s.slice(0, 46);
+    var sp = cut.lastIndexOf(' ');
+    if(sp > 24){ cut = cut.slice(0, sp); }
+    s = cut.replace(/[،,؛;: ]+$/, '') + '…';
+  }
+  return s;
+}
 function deptById(data, id){
   for(var i=0;i<data.departments.length;i++){ if(data.departments[i].id === id) return data.departments[i]; }
   return null;
@@ -190,14 +205,15 @@ function renderHome(data){
   h += '</div>';
   h += '<div class="stem"></div>';
   h += '<div class="branch">';
-  data.departments.forEach(function(d){
+  data.departments.forEach(function(d, i){
     var n = (d.wants || []).length;
-    h += '<button class="node" type="button" data-open="' + esc(d.id) + '" aria-label="' + esc(d.name) + (n ? ' — ' + n + ' مستني منك' : '') + '">';
+    var wide = (i === data.departments.length - 1 && data.departments.length % 2 === 1);
+    h += '<button class="node' + (wide ? ' wide' : '') + '" type="button" data-open="' + esc(d.id) + '" aria-label="' + esc(d.name) + (n ? ' — ' + n + ' مستني منك' : '') + '">';
     h += '<span class="node-top"><span class="icon">' + esc(d.icon || '•') + '</span>';
     h += '<span class="nname">' + esc(d.name) + '</span>';
     if(n){ h += '<span class="nbadge">' + n + '</span>'; }
     h += '</span>';
-    h += '<span class="nstate">' + esc(d.state) + '</span>';
+    h += '<span class="nstate">' + esc(briefOf(d)) + '</span>';
     h += '</button>';
   });
   h += '</div></div>';
