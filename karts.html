@@ -365,7 +365,7 @@ const TRACK_DEFS = {
     name:'الجيزة', tag:'صحراء وأهرامات',
     sky:[0x2f86cf, 0xe9dcc0], fog:0xeadfc6,
     ground:[0xe6cfa4, 0xd7bd8d], edge:[0xdcc296, 0xd2b688], plane:0xe8cfa4,
-    props:'desert',
+    props:'desert', scale:1.0,
     ctrl:[[-150,0,0],[-40,0,0],[60,0,0],[130,6,2],[172,40,5],[180,92,7],[150,130,6],
           [95,145,3],[40,138,0],[0,112,-1],[-40,108,0],[-90,122,2],[-130,152,5],
           [-180,160,4],[-215,130,2],[-220,80,1],[-200,40,0],[-190,14,0]]
@@ -374,16 +374,16 @@ const TRACK_DEFS = {
     name:'الإسكندرية', tag:'الكورنيش والبحر',
     sky:[0x2a86d6, 0xdfe7ea], fog:0xd8e4e8,
     ground:[0xd9cdb2, 0xcabf9f], edge:[0xe0d3b0, 0xd3c5a0], plane:0xdccdae,
-    props:'coast',
-    ctrl:[[-236,-6,0],[-150,-4,0],[-58,-2,0],[36,-4,1],[118,-14,3],[176,-44,5],
-          [198,-104,6],[176,-162,5],[118,-196,3],[46,-200,1],[-14,-176,0],[-42,-128,0],
-          [-84,-96,1],[-152,-82,2],[-208,-62,2],[-244,-40,1]]
+    props:'coast', scale:1.62,
+    ctrl:[[46,-200,1],[118,-196,3],[176,-162,5],[198,-104,6],[176,-44,5],[118,-14,3],
+          [36,-4,1],[-58,-2,0],[-150,-4,0],[-236,-6,0],[-244,-40,1],[-208,-62,2],
+          [-152,-82,2],[-84,-96,1],[-42,-128,0],[-14,-176,0]]
   },
   cairo: {
     name:'القاهرة', tag:'شوارع المدينة والنيل',
     sky:[0x2d7fc0, 0xe3dcc8], fog:0xdfd8c6,
     ground:[0xcdc6b6, 0xbdb6a6], edge:[0xd6cdba, 0xc6bca8], plane:0xcfc7b4,
-    props:'city',
+    props:'city', scale:1.3,
     ctrl:[[-196,-64,0],[-104,-78,0],[-16,-72,1],[62,-50,2],[106,-6,3],[112,52,4],
           [82,104,3],[24,128,2],[-46,132,1],[-110,116,0],[-158,84,0],[-186,32,0],
           [-204,-18,0]]
@@ -554,11 +554,12 @@ TX.asphalt.repeat.set(2.6,1);
    المضمار — محافظات مصر
    ========================================================= */
 /* TRACK و DEF متعرّفين فوق */
-const HW = 9.9;            // نصف عرض الأسفلت
-const KERB = 1.1;
+const HW = 13.2;           // نصف عرض الأسفلت (أوسع بكتير)
+const KERB = 1.4;
 const WALL = HW + 3.4;     // مكان الحواجز
 const CTRL = DEF.ctrl;
-const CTRL_S = CTRL.map(p=>[p[0]*1.16, p[1]*1.16, p[2], p[3]]);
+const TSC = (DEF.scale||1)*1.16;
+const CTRL_S = CTRL.map(p=>[p[0]*TSC, p[1]*TSC, p[2], p[3]]);
 const curve = new THREE.CatmullRomCurve3(CTRL_S.map(p=>new THREE.Vector3(p[0],p[2],p[1])), true, 'catmullrom', 0.5);
 const N = Q().segs;
 const P = [], TG = [], NR = [], CUM = [0];
@@ -815,11 +816,9 @@ function flushProps(){
   instanced(CORNICHE_GEO, MAT.stone, CORNICHE);
 }
 
-function makeWaterRect(cx,cz,w,d,y){
-  const g=new THREE.PlaneGeometry(w,d,1,1);
-  const uv=g.attributes.uv;
-  for(let i=0;i<uv.count;i++){ uv.setXY(i, uv.getX(i)*w/12, uv.getY(i)*d/12); }
-  const mat=new THREE.ShaderMaterial({
+function waterMat(){
+  return new THREE.ShaderMaterial({
+    side:THREE.DoubleSide,
     uniforms:{uT:{value:0}, uFog:{value:new THREE.Color(DEF.fog)}},
     vertexShader:`varying vec2 vUv; varying float vD;
       void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.); vD=-mv.z;
@@ -835,9 +834,33 @@ function makeWaterRect(cx,cz,w,d,y){
         gl_FragColor=vec4(c,1.);
       }`
   });
+}
+function makeWaterRect(cx,cz,w,d,y){
+  const g=new THREE.PlaneGeometry(w,d,1,1);
+  const uv=g.attributes.uv;
+  for(let i=0;i<uv.count;i++){ uv.setXY(i, uv.getX(i)*w/12, uv.getY(i)*d/12); }
+  const mat=waterMat();
   const m=new THREE.Mesh(g,mat);
   m.rotation.x=-Math.PI/2; m.position.set(cx,y,cz); m.renderOrder=-1;
   world.add(m); WATERS.push(mat); return m;
+}
+/* بحيرة داخل الحلقة: مروحة مثلثات من مركز المضمار لحد الحافة الداخلية */
+function waterFan(off){
+  let cx=0, cz=0; for(let i=0;i<N;i++){ cx+=P[i].x; cz+=P[i].z; } cx/=N; cz/=N;
+  const side = (NR[0].x*(cx-P[0].x)+NR[0].z*(cz-P[0].z))>0 ? 1 : -1;
+  const pos=[cx,-0.05,cz], uv=[cx/12,cz/12], idx=[];
+  for(let i=0;i<N;i++){
+    const p=P[i], nr=NR[i];
+    const x=p.x+nr.x*off*side, z=p.z+nr.z*off*side;
+    pos.push(x,-0.05,z); uv.push(x/12,z/12);
+  }
+  for(let i=0;i<N;i++){ const a=1+i, b=1+((i+1)%N); idx.push(0,a,b); }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const mat=waterMat();
+  const m=new THREE.Mesh(g,mat); m.renderOrder=-1; world.add(m); WATERS.push(mat); return m;
 }
 function beachStrip(cx,cz,w,d,y,col){
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d,1,1), new THREE.MeshStandardMaterial({color:col, roughness:1}));
@@ -861,6 +884,69 @@ function sailboat(x,y,z,ry,s){
 /* =========================================================
    الجيزة: أهرامات + أبو الهول + كثبان + واحة
    ========================================================= */
+/* ---------- تفاصيل قريبة من الطريق: إطارات، أقماع، لوحات، أعلام ---------- */
+function dressTrackside(){
+  const tyres=[], cones=[], boards=[], flags=[];
+  const step=Math.max(2,Math.round(6.2/SEGL));
+  for(let i=0;i<N;i+=step){
+    const k=i/step, side=(k%2)?1:-1;
+    const pt=P[i], nr=NR[i], tg=TG[i];
+    const ry=Math.atan2(tg.x,tg.z);
+    const off=WALL+0.9+((k*5)%3)*0.6;
+    const x=pt.x+nr.x*off*side, z=pt.z+nr.z*off*side, y=pt.y;
+    if(k%4===0) tyres.push({x,y,z,ry,s:1});
+    else if(k%4===1) cones.push({x,y,z,ry,s:1});
+    else if(k%4===2) boards.push({x,y,z,ry,s:1});
+    else flags.push({x,y,z,ry,s:1});
+  }
+  const tyreM=new THREE.MeshStandardMaterial({color:0x1f1d24, roughness:.95});
+  const coneM=new THREE.MeshStandardMaterial({color:0xe8622c, roughness:.7});
+  const boardM=new THREE.MeshStandardMaterial({color:0xf4f1e8, roughness:.8});
+  const flagM=new THREE.MeshStandardMaterial({color:0xd8433a, roughness:.8});
+  if(tyres.length) instanced(new THREE.CylinderGeometry(0.62,0.66,0.42,10), tyreM, tyres);
+  if(cones.length) instanced(new THREE.ConeGeometry(0.42,0.95,8), coneM, cones);
+  if(boards.length) instanced(new THREE.BoxGeometry(2.6,1.25,0.14), boardM, boards.map(o=>({...o,y:o.y+0.75})));
+  if(flags.length) instanced(new THREE.BoxGeometry(0.09,2.4,0.09), flagM, flags.map(o=>({...o,y:o.y+1.2})));
+}
+/* ---------- نفق فوق الطريق ---------- */
+function tunnelAt(f0,f1,h,group){
+  const i0=Math.round(f0*N), i1=Math.round(f1*N);
+  const cnt=((i1-i0)+N)%N;
+  if(cnt<6) return;
+  const O=WALL+2.2, pos=[], idx=[]; let v=0;
+  for(let k=0;k<=cnt;k++){
+    const i=(i0+k)%N, p=P[i], nr=NR[i];
+    pos.push(p.x-nr.x*O, p.y+0.02, p.z-nr.z*O);
+    pos.push(p.x-nr.x*O, p.y+h,    p.z-nr.z*O);
+    pos.push(p.x+nr.x*O, p.y+h,    p.z+nr.z*O);
+    pos.push(p.x+nr.x*O, p.y+0.02, p.z+nr.z*O);
+    v+=4;
+  }
+  for(let k=0;k<cnt;k++){
+    const a=k*4, b=(k+1)*4;
+    for(const pr of [[0,1],[1,2],[2,3]]) idx.push(a+pr[0],a+pr[1],b+pr[0], a+pr[1],b+pr[1],b+pr[0]);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setIndex(idx); g.computeVertexNormals();
+  const shell=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x6d6a76, roughness:.95, side:THREE.DoubleSide, emissive:0x4a4854, emissiveIntensity:.85}));
+  shell.receiveShadow=Q().shadows; group.add(shell);
+  // أبواب النفق + إضاءة داخلية
+  const frameM=new THREE.MeshStandardMaterial({color:0xd9cdb2, roughness:.9});
+  const lampM=new THREE.MeshStandardMaterial({color:0xffe9a8, emissive:0xffd257, emissiveIntensity:.9});
+  for(const ii of [i0, (i0+cnt)%N]){
+    const p=P[ii], nr=NR[ii], tg=TG[ii], ry=Math.atan2(tg.x,tg.z);
+    for(const s of [-1,1]){
+      const px=p.x+nr.x*O*s, pz=p.z+nr.z*O*s;
+      group.add(box(2.2,h+1.6,2.2,frameM,px,p.y+(h+1.6)/2,pz,ry));
+    }
+    group.add(box(2*O+2.2,1.9,2.4,frameM,p.x,p.y+h+0.8,p.z,ry));
+  }
+  for(let k=6;k<cnt-4;k+=7){
+    const i=(i0+k)%N, p=P[i], nr=NR[i], tg=TG[i];
+    group.add(box(1.5,0.22,0.5,lampM,p.x,p.y+h-0.28,p.z,Math.atan2(tg.x,tg.z)));
+  }
+}
 function buildGizaTrack(){
   const g=new THREE.Group();
   const pyrM =new THREE.MeshLambertMaterial({color:0xe8c78f, emissive:0x4a3c22, emissiveIntensity:.35, flatShading:true});
@@ -955,8 +1041,17 @@ function buildAlexTrack(){
   const coastZ=P[iN].z;
   const A1=P[iN], A2=P[(iN+80)%N], A3=P[(iN-80+N)%N];
   const fortPos={x:A1.x+14, z:coastZ-48}, lhPos={x:A2.x, z:coastZ-30};
-  makeWaterRect(A1.x, coastZ-774, 1800, 1500, -0.05);
-  beachStrip(A1.x, coastZ-16, 1800, 12, -0.03, 0xe7d6ac);
+  makeWaterRect(A1.x, coastZ-774, 2600, 1500, -0.05);
+  beachStrip(A1.x, coastZ-21, 2600, 8, -0.03, 0xe7d6ac);
+  waterFan(WALL+20);
+  // الميناء/البحيرة جنوب المضمار: بحر على الناحيتين
+  let iS=0; for(let i=0;i<N;i++) if(P[i].z>P[iS].z) iS=i;
+  const southZ=P[iS].z;
+  makeWaterRect(A1.x, southZ+300, 2600, 560, -0.05);
+  beachStrip(A1.x, southZ+22, 2600, 8, -0.03, 0xe7d6ac);
+  // نفقان: تحت الكورنيش ووسط المدينة
+  tunnelAt(0.30, 0.40, 8.2, g);
+  tunnelAt(0.63, 0.70, 7.6, g);
   // سور الكورنيش
   { const step=Math.max(3,Math.round(3.4/SEGL));
     for(let i=0;i<N;i+=step){
@@ -1048,7 +1143,7 @@ function buildAlexTrack(){
     for(let k=0;k<24;k++){
       const f=.03+k*0.041, sgn=(k%3===0)?-1:1;
       if(sgn>0 && Math.abs(f-0.47)<0.06) continue;
-      const c=at(f, 30+((k*11)%26), sgn);
+      const c=at(f, 46+((k*9)%18), sgn);
       if(sgn<0 && c.z < coastZ+14) continue;
       if(Math.hypot(c.x-fortPos.x,c.z-fortPos.z)<78) continue;
       if(Math.hypot(c.x-lhPos.x,c.z-lhPos.z)<78) continue;
@@ -1123,6 +1218,7 @@ function buildCairoTrack(){
     tower.add(cyl(0.5,0.6,7,6,MAT.gold,0,53,0));
     tower.position.set(c.x,c.y,c.z); g.add(tower);
   }
+  tunnelAt(0.52, 0.60, 8.0, g);
   // لوحات على الطريق
   for(let k=0;k<5;k++){
     const c=at(.16+k*0.17, 20, (k%2)?1:-1);
@@ -1230,6 +1326,7 @@ if(DEF.props==='desert'){
     const c=at(f, WALL+7+((k*13)%22), sgn);
     addPalm(c.x, c.y, c.z, 0.75+((k%4)*0.14), k*2.1);
   }
+  dressTrackside();
   flushProps();
 }
 
@@ -1811,7 +1908,7 @@ function stepKart(k, dt){
 
   // توجيه — أنعم وبعزم، الدركسيون مش بيقلب فجأة
   const steerTgt = k.spinT>0?0:ctrl.steer;
-  k.steer = approach(k.steer, steerTgt, Math.abs(steerTgt)>Math.abs(k.steer)?9:13, dt);
+  k.steer = approach(k.steer, steerTgt, Math.abs(steerTgt)>Math.abs(k.steer)?12.5:17, dt);
   const spN=clamp(k.vF/p.vmax,0,1.4);
   const turn=p.steer*0.82*(1-0.22*Math.min(1,spN))*(k.drift?1.02:1);
   k.head -= k.steer*turn*dt*clamp(k.vF/2.5,0,1);
@@ -2480,7 +2577,7 @@ function stickAnchor(){
 }
 function stickSet(cx,cy){
   let dx=cx-sbx, dy=cy-sby;
-  const R=54, d=Math.hypot(dx,dy);
+  const R=76, d=Math.hypot(dx,dy);
   if(d>R){ dx*=R/d; dy*=R/d; }
   knobEl.style.transform=`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;
   stickVec.x=dx/R; stickVec.y=dy/R;
@@ -2670,8 +2767,9 @@ function loop(now){
       playerCtrl.steer=c.steer; playerCtrl.throttle=c.throttle;
     }
     const sx=stickVec.x;
-    const dz=0.1;
-    const steer = Math.abs(sx)<dz?0:(sx-Math.sign(sx)*dz)/(1-dz);
+    const dz=0.05;
+    const raw = Math.abs(sx)<dz?0:(Math.abs(sx)-dz)/(1-dz);
+    const steer = Math.sign(sx)*Math.pow(raw,1.28);   // أنعم حوالين النص، كاملة عند الطرف
     if(!(window.__g && window.__g.auto)) playerCtrl.steer=clamp(steer+keySteer,-1,1);
     playerCtrl.throttle = (stickVec.y>0.45 || keyBrake) ? clamp(1-(Math.max(stickVec.y,keyBrake?0.7:0)-0.45)/0.55,0,1) : 1;
     playerCtrl.nitro=nitroBtnHeld||keyNitro;
