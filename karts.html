@@ -1909,15 +1909,26 @@ function stepKart(k, dt){
   const vmax=p.vmax*(boosting?1.4:1)*(1-0.26*k.offT)*slowF;
   const acc=p.accel*(boosting?1.85:1)*(1-0.22*k.offT)*slowF;
   const REV_MAX=9.0, REV_ACC=10.5;
-  const braking = ctrl.throttle!==undefined && ctrl.throttle<0.35;
+  // فرامل اللاعب: ctrl.brake من 0 لـ1 — المحرك بيقف خالص و العربية بتقف، والسحب الأعمق بيرجع لورا
+  const brakeIn = clamp(ctrl.brake||0, 0, 1);
+  const braking = brakeIn>0.05;
   const fwdPush = acc*(1-clamp(Math.abs(k.vF)/Math.max(vmax,1),0,1)*0.82)*dt;
-  if(k.vF>0.35){
+  if(braking && k.spinT<=0){
+    if(k.vF>0.25){
+      k.vF -= (9+18*brakeIn)*dt;              // من ~20 م/ث للوقوف في حوالي ثانية
+      if(k.vF<0.25) k.vF=0;
+    } else if(brakeIn>0.72 && k.vF>-REV_MAX){
+      k.vF -= REV_ACC*dt;                     // سحب أعمق: رجوع لورا
+      if(k.vF<-REV_MAX) k.vF=-REV_MAX;
+      if(!k.revWarned){ k.revWarned=true; if(k.isPlayer) toast('رجوع لورا'); }
+    } else if(k.vF<0){
+      k.vF = Math.min(0, k.vF + 26*dt);       // بيسيب الرجوع بالتدريج
+    } else {
+      k.vF = 0;                               // ماسك فرامل و واقف مكانه
+    }
+  } else if(k.vF>0.35){
     if(k.vF<vmax) k.vF += fwdPush;
     else k.vF -= (k.vF-vmax)*1.9*dt;
-  } else if(braking && k.spinT<=0){
-    k.vF -= REV_ACC*dt;
-    if(k.vF<-REV_MAX) k.vF=-REV_MAX;
-    if(!k.revWarned){ k.revWarned=true; if(k.isPlayer) toast('رجوع لورا'); }
   } else {
     k.vF = Math.min(vmax, k.vF + (k.vF<0? fwdPush*1.35 : fwdPush));
   }
@@ -2791,14 +2802,16 @@ function loop(now){
   } else if(state==='race' || state==='done'){
     if(window.__g && window.__g.auto && playerKart){
       const c=aiCtrl(playerKart);
-      playerCtrl.steer=c.steer; playerCtrl.throttle=c.throttle;
+      playerCtrl.steer=c.steer; playerCtrl.throttle=c.throttle; playerCtrl.brake=0;
     }
     const sx=stickVec.x;
     const dz=0.05;
     const raw = Math.abs(sx)<dz?0:(Math.abs(sx)-dz)/(1-dz);
     const steer = Math.sign(sx)*Math.pow(raw,1.28);   // أنعم حوالين النص، كاملة عند الطرف
     if(!(window.__g && window.__g.auto)) playerCtrl.steer=clamp(steer+keySteer,-1,1);
-    playerCtrl.throttle = (stickVec.y>0.45 || keyBrake) ? clamp(1-(Math.max(stickVec.y,keyBrake?0.7:0)-0.45)/0.55,0,1) : 1;
+    const pullY = Math.max(stickVec.y, keyBrake?1:0);
+    playerCtrl.throttle = pullY>0.45 ? clamp(1-(pullY-0.45)/0.55,0,1) : 1;
+    playerCtrl.brake = pullY>0.45 ? clamp((pullY-0.45)/0.55,0,1) : 0;
     playerCtrl.nitro=nitroBtnHeld||keyNitro;
     if(state==='race'){
       raceTime+=dt;
@@ -2872,7 +2885,7 @@ window.__g={get state(){return state},
              vF:+playerKart.vF.toFixed(1),head:+playerKart.head.toFixed(2),idx:playerKart.idx,
              lap:playerKart.lap,lat:+playerKart.lat.toFixed(1),item:playerKart.item,
              pos:rankOf(playerKart),surf:playerKart.surf}; },
-  stepSim:(n)=>{ for(let i=0;i<n;i++){ if(playerKart && window.__g.auto!==false){ const c=aiCtrl(playerKart); playerCtrl.steer=c.steer; playerCtrl.throttle=c.throttle; } for(const k of karts) stepKart(k,FIXED); kartCollisions(); updateItems(FIXED, clock+i*FIXED); raceTime+=FIXED; }
+  stepSim:(n)=>{ for(let i=0;i<n;i++){ if(playerKart && window.__g.auto!==false){ const c=aiCtrl(playerKart); playerCtrl.steer=c.steer; playerCtrl.throttle=c.throttle; playerCtrl.brake=0; } for(const k of karts) stepKart(k,FIXED); kartCollisions(); updateItems(FIXED, clock+i*FIXED); raceTime+=FIXED; }
                  if(playerKart){ const k=playerKart;
                    camPos.set(k.x-Math.sin(k.head)*6,k.y+2.6,k.z-Math.cos(k.head)*6);
                    camLook.set(k.x,k.y+1,k.z); } updateCamera(0.016); }};
