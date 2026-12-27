@@ -864,6 +864,10 @@ if(TRACK==='alex'){
   }
   BRIDGE=b;
 }
+/* إسكندرية: الطريق مينفعش ينزل تحت سطح البحر (سطح المية y=-0.05) */
+if(TRACK==='alex'){
+  for(let i=0;i<N;i++) if(P[i].y<0.9) P[i].y=0.9;
+}
 
 
 function nearestIdx(x,z,hint){
