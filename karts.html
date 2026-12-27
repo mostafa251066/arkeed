@@ -312,6 +312,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 /* =========================================================
    سباق الكارتات — أركيد
@@ -2087,6 +2088,9 @@ const KART_FLAME_O = new THREE.MeshBasicMaterial({color:0x59d7ff, transparent:tr
   blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide});
 
 /* ---- ظل ناعم تحت العربية + بقع الإطارات (shader، من غير shadow maps) ---- */
+const GEO_CAR_DROP = new THREE.SphereGeometry(0.026, 6, 4);
+const KART_DROP = new THREE.MeshStandardMaterial({color:0xdfeaf5, roughness:0.04, metalness:0.0,
+  transparent:true, opacity:0.75, envMapIntensity:2.6});
 const KART_SHADOW = new THREE.ShaderMaterial({
   transparent:true, depthWrite:false, side:THREE.DoubleSide,
   uniforms:{ uAlpha:{value:0.85} },
@@ -2299,6 +2303,36 @@ function makeKart(ch){
     flame.add(o); flame.add(c);
   }
   flame.visible=false; g.add(flame);
+  /* ---- قطرات مية على السطح العلوي (الإسكندرية) ---- */
+  if(RAIN_ON){
+    const DN = 34;
+    const dm = new THREE.InstancedMesh(GEO_CAR_DROP, KART_DROP, DN);
+    const dd = new THREE.Object3D();
+    for(let k=0;k<DN;k++){
+      let x,z,y;
+      const r = Math.random();
+      if(r < 0.52){            // الكابوت
+        z = 0.30 + Math.random()*1.35;
+        x = (Math.random()-0.5)*1.05;
+        y = 0.665 - (z-0.30)*0.085;
+      } else if(r < 0.78){     // سقف الزجاج
+        z = -0.55 + Math.random()*0.95;
+        x = (Math.random()-0.5)*0.85;
+        y = 0.985 - Math.abs(z+0.20)*0.10;
+      } else {                 // الشنطة
+        z = -1.75 + Math.random()*0.60;
+        x = (Math.random()-0.5)*0.95;
+        y = 0.735;
+      }
+      const sc = 0.55 + Math.random()*0.75;
+      dd.position.set(x, y, z);
+      dd.scale.set(sc, sc*0.55, sc);
+      dd.updateMatrix(); dm.setMatrixAt(k, dd.matrix);
+    }
+    dm.instanceMatrix.needsUpdate = true;
+    dm.frustumCulled = false;
+    g.add(dm);
+  }
   /* ---- السواق ---- */
   const drv=makeDriver(ch);
   drv.position.set(0,-0.80,-0.12);
