@@ -434,6 +434,11 @@ const NIGHT = (()=>{
   };
 })();
 const SKY_TOP = NIGHT.top, SKY_HOR = NIGHT.hor;
+/* الليل: الرمل والأرضية يتغمقوا عشان ميبقوش شريط دافي على الأفق */
+const NIGHT_GROUND = 0.26;
+DEF.plane = new THREE.Color(DEF.plane).multiplyScalar(NIGHT_GROUND).getHex();
+DEF.ground = DEF.ground.map(c=>new THREE.Color(c).multiplyScalar(NIGHT_GROUND).getHex());
+DEF.edge = DEF.edge.map(c=>new THREE.Color(c).multiplyScalar(NIGHT_GROUND).getHex());
 scene.fog = new THREE.Fog(NIGHT.back.clone(), 85, Q().fogFar*0.9);
 
 /* الألوان */
@@ -1306,7 +1311,7 @@ function buildGizaTrack(){
   instancedScaled(rockGeo, MAT2.rockD, rocks, 1);
   // واحة
   { const c=at(.86,42,1);
-    const pond=new THREE.Mesh(new THREE.CircleGeometry(11,18),new THREE.MeshStandardMaterial({color:0x3f9fb5, roughness:.25, metalness:.2}));
+    const pond=new THREE.Mesh(new THREE.CircleGeometry(11,18),new THREE.MeshStandardMaterial({color:0x123a44, roughness:.25, metalness:.2}));
     pond.rotation.x=-Math.PI/2; pond.position.set(c.x,c.y+0.06,c.z); g.add(pond);
     for(let k=0;k<8;k++){
       const a=k/8*6.283;
@@ -1344,7 +1349,7 @@ function buildAlexTrack(){
   const A1=P[iN], A2=P[(iN+80)%N], A3=P[(iN-80+N)%N];
   const fortPos={x:A1.x+14, z:coastZ-48}, lhPos={x:A2.x, z:coastZ-30};
   makeWaterRect(A1.x, coastZ-774, 2600, 1500, -0.05);
-  beachStrip(A1.x, coastZ-21, 2600, 8, -0.03, 0xe7d6ac);
+  beachStrip(A1.x, coastZ-21, 2600, 8, -0.03, 0x4a4436);
   waterFan(WALL+20);
   // بحر قريب من الكورنيش بيمشي مع الطريق
   { const wm=waterMat();
@@ -1999,25 +2004,25 @@ function loftBody(stations, K){
   return g;
 }
 const CAR_BODY = loftBody([
-  {z:-2.00, w:0.62, yb:0.32, yt:0.64, n:2.2},
-  {z:-1.78, w:0.90, yb:0.26, yt:0.78, n:2.5},
-  {z:-1.32, w:0.99, yb:0.22, yt:0.82, n:2.7},
-  {z:-0.92, w:0.93, yb:0.22, yt:0.74, n:3.0},
-  {z:-0.30, w:0.89, yb:0.22, yt:0.70, n:3.0},
-  {z: 0.30, w:0.89, yb:0.22, yt:0.68, n:3.0},
-  {z: 0.78, w:0.95, yb:0.22, yt:0.64, n:2.8},
-  {z: 1.24, w:0.95, yb:0.24, yt:0.56, n:2.6},
-  {z: 1.68, w:0.78, yb:0.26, yt:0.48, n:2.4},
-  {z: 2.00, w:0.50, yb:0.30, yt:0.40, n:2.2},
-], 22);
+  {z:-2.10, w:0.58, yb:0.34, yt:0.66, n:2.2},
+  {z:-1.92, w:0.86, yb:0.28, yt:0.74, n:2.5},
+  {z:-1.55, w:1.00, yb:0.24, yt:0.78, n:2.7},
+  {z:-1.08, w:0.96, yb:0.22, yt:0.75, n:3.0},
+  {z:-0.52, w:0.90, yb:0.22, yt:0.72, n:3.0},
+  {z: 0.06, w:0.88, yb:0.22, yt:0.70, n:3.0},
+  {z: 0.62, w:0.90, yb:0.22, yt:0.66, n:2.9},
+  {z: 1.22, w:0.93, yb:0.24, yt:0.60, n:2.7},
+  {z: 1.76, w:0.80, yb:0.26, yt:0.50, n:2.5},
+  {z: 2.06, w:0.52, yb:0.30, yt:0.42, n:2.2},
+], 24);
 /* قمرة مقفولة: زجاج واحد شفاف فوق الكابينة */
 const CAR_GLASS = loftBody([
-  {z:-1.08, w:0.64, yb:0.62, yt:0.80, n:2.4},
-  {z:-0.80, w:0.70, yb:0.62, yt:1.00, n:2.6},
-  {z:-0.38, w:0.71, yb:0.62, yt:1.08, n:2.8},
-  {z: 0.04, w:0.67, yb:0.60, yt:1.04, n:2.8},
-  {z: 0.44, w:0.58, yb:0.58, yt:0.86, n:2.6},
-  {z: 0.76, w:0.50, yb:0.56, yt:0.68, n:2.4},
+  {z:-1.20, w:0.60, yb:0.70, yt:0.74, n:2.4},
+  {z:-0.88, w:0.69, yb:0.70, yt:0.92, n:2.6},
+  {z:-0.44, w:0.71, yb:0.70, yt:1.00, n:2.8},
+  {z: 0.06, w:0.69, yb:0.68, yt:0.97, n:2.8},
+  {z: 0.56, w:0.61, yb:0.66, yt:0.80, n:2.6},
+  {z: 0.98, w:0.52, yb:0.64, yt:0.66, n:2.4},
 ], 20);
 
 function tireGeo(r,w){
@@ -2072,8 +2077,8 @@ const KART_PAINT = new THREE.MeshPhysicalMaterial({vertexColors:true, roughness:
 const KART_GLASS = new THREE.MeshStandardMaterial({color:0x9fcbe8, roughness:0.04, metalness:0.0,
   transparent:true, opacity:0.26, envMapIntensity:1.9, side:THREE.DoubleSide, depthWrite:false});
 const KART_DARK  = new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.55, metalness:0.25, envMapIntensity:0.9});
-const KART_TIRE  = new THREE.MeshStandardMaterial({color:0x15161b, roughness:0.9, metalness:0.02, envMapIntensity:0.45});
-const KART_RIM   = new THREE.MeshStandardMaterial({color:0xa8aeb8, roughness:0.34, metalness:0.85, envMapIntensity:1.2});
+const KART_TIRE  = new THREE.MeshStandardMaterial({color:0x1d1f26, roughness:0.85, metalness:0.05, envMapIntensity:0.7});
+const KART_RIM   = new THREE.MeshStandardMaterial({color:0xd2d8e2, roughness:0.40, metalness:0.55, envMapIntensity:1.6});
 const KART_HEAD  = new THREE.MeshStandardMaterial({color:0xfff3d6, emissive:0xffe9b8, emissiveIntensity:0.85, roughness:0.12, metalness:0.1});
 const KART_TAIL  = new THREE.MeshStandardMaterial({color:0xff2a18, emissive:0xff2a14, emissiveIntensity:1.15, roughness:0.30});
 const KART_FLAME_C = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.95,
@@ -2243,7 +2248,7 @@ function makeKart(ch){
   /* ---- الطلاء: جسم منحني + رفارف + جناح + مرايات ---- */
   const bodyMesh=new THREE.Mesh(mergeParts([
     {geo:CAR_BODY, color:ch.body},
-    {geo:GEO.wing, color:ch.body, pos:[0,0.98,-1.76], rot:[-0.10,0,0]},
+    {geo:GEO.wing, color:ch.body, pos:[0,0.92,-1.86], rot:[-0.08,0,0]},
     {geo:GEO.mirror, color:ch.body, pos:[-0.92,0.76,0.34]},
     {geo:GEO.mirror, color:ch.body, pos:[ 0.92,0.76,0.34]},
   ]), KART_PAINT);
@@ -2257,8 +2262,8 @@ function makeKart(ch){
     {geo:GEO.tub, color:0x14151b, pos:[0,0.44,-0.38]},
     {geo:GEO.seat, color:0x1b1d25, pos:[0,0.66,-0.92], rot:[-0.22,0,0]},
     {geo:GEO.diffuser, color:0x101116, pos:[0,0.30,-1.96]},
-    {geo:GEO.strut, color:0x14151b, pos:[-0.52,0.87,-1.74]},
-    {geo:GEO.strut, color:0x14151b, pos:[ 0.52,0.87,-1.74]},
+    {geo:GEO.strut, color:0x14151b, pos:[-0.50,0.82,-1.84]},
+    {geo:GEO.strut, color:0x14151b, pos:[ 0.50,0.82,-1.84]},
     {geo:GEO.pipe, color:0x9aa3b0, pos:[-0.34,0.40,-1.98], rot:[Math.PI/2,0,0]},
     {geo:GEO.pipe, color:0x9aa3b0, pos:[ 0.34,0.40,-1.98], rot:[Math.PI/2,0,0]},
     {geo:GEO.plate, color:0xdfe3e8, pos:[0,0.44,-2.01]},
@@ -2296,7 +2301,7 @@ function makeKart(ch){
   flame.visible=false; g.add(flame);
   /* ---- السواق ---- */
   const drv=makeDriver(ch);
-  drv.position.set(0,-0.54,-0.10);
+  drv.position.set(0,-0.80,-0.12);
   g.add(drv);
   /* ---- الظل ---- */
   const shadow=new THREE.Mesh(GEO.blob, KART_SHADOW);
