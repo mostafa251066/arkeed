@@ -35,6 +35,10 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
   font:inherit;font-size:12.5px;font-weight:700;box-shadow:0 2px 0 #e6ded1;display:grid;place-items:center;text-decoration:none}
 .icobtn:active{transform:translateY(2px);box-shadow:0 0 0 #e6ded1}
 .sub{font-size:12px;color:#8b7ba3;text-align:center;margin:0 14px 4px;line-height:1.4;flex:none}
+#trkRow{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:2px 0 6px}
+#trkRow .tchip{cursor:pointer;border:0;font-family:inherit;font-weight:800;font-size:13px;padding:5px 14px;border-radius:99px;background:#f1ecf7;color:#4b3d63}
+#trkRow .tchip.on{background:#ff4d7d;color:#fff}
+#trkRow .tchip.soon{opacity:.45}
 #trkPop{position:fixed;inset:0;background:rgba(48,34,72,.42);display:none;place-items:center;z-index:40}
 #trkPop.on{display:grid}
 #trkPop .box{background:#fff;border-radius:18px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:92vw;box-shadow:0 10px 30px rgba(60,40,90,.25)}
@@ -237,6 +241,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
     <button class="icobtn" id="qbtn">جرافيك</button>
   </div>
   <p class="sub">كل عربية ليها قوة مختلفة — السرعة والتسريع والتحكم والوزن بيتغيّروا فعلاً في السواقة.</p>
+  <div id="trkRow"></div>
   <div id="rail"></div>
   <div id="picked">
     <div class="txt">
@@ -1211,17 +1216,27 @@ function waterMat(){
   return new THREE.ShaderMaterial({
     side:THREE.DoubleSide,
     uniforms:{uT:{value:0}, uFog:{value:NIGHT.back.clone().multiplyScalar(0.75)},
-      uDeep:{value:new THREE.Vector3(0.004,0.026,0.050)}, uShal:{value:new THREE.Vector3(0.012,0.062,0.095)}},
+      uDeep:{value:new THREE.Vector3(0.004,0.026,0.050)}, uShal:{value:new THREE.Vector3(0.012,0.062,0.095)},
+      uCaust:{value:1.0}},
     vertexShader:`varying vec2 vUv; varying float vD;
       void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.); vD=-mv.z;
         gl_Position=projectionMatrix*mv; }`,
-    fragmentShader:`varying vec2 vUv; varying float vD; uniform float uT; uniform vec3 uFog; uniform vec3 uDeep; uniform vec3 uShal;
+    fragmentShader:`varying vec2 vUv; varying float vD; uniform float uT; uniform vec3 uFog; uniform vec3 uDeep; uniform vec3 uShal; uniform float uCaust;
       void main(){
         float w = sin(vUv.x*2.1+uT*0.9)*0.5 + sin(vUv.y*2.7-uT*0.7)*0.5 + sin((vUv.x+vUv.y)*1.4+uT*0.5)*0.4;
         vec3 deep=uDeep, shal=uShal;
         vec3 c=mix(deep,shal, clamp(w*.34+.55,0.,1.));
         float spark = smoothstep(.80,1., sin(vUv.x*7.0+uT*2.0)*sin(vUv.y*6.0-uT*1.6));
         c += spark*vec3(.55,.7,.75)*.45;
+        /* caustics: شبكة ضوء متحركة على سطح المية */
+        vec2 cp = vUv*3.4;
+        float t2 = uT*0.55;
+        float ca = sin(cp.x*2.9+t2)*sin(cp.y*2.3-t2*0.8)
+                 + sin((cp.x+cp.y)*1.7-t2*1.3)*sin((cp.x-cp.y)*2.1+t2*0.6);
+        ca = pow(clamp(ca*0.5+0.5,0.,1.), 3.0);
+        float ca2 = sin(cp.x*5.7-t2*1.7)*sin(cp.y*4.9+t2*1.1);
+        ca = ca*0.75 + pow(clamp(ca2*0.5+0.5,0.,1.),4.0)*0.45;
+        c += ca*vec3(0.30,0.52,0.58)*0.55*uCaust;
         c = mix(c, uFog, smoothstep(520., 1250., vD));
         gl_FragColor=vec4(c,1.);
       }`
@@ -1421,27 +1436,20 @@ function buildRoadPyramid(g){
   }
   PYRF=best;
   const i=fIdx(best);
-  const pt=P[i], tg=TG[i];
+  const pt=P[i], nr=NR[i], tg=TG[i];
   const ry=Math.atan2(tg.x,tg.z);
-  const B=66, H=94, GW=19.0, GH=10.6;
-  const stone=new THREE.MeshStandardMaterial({color:0xdec39a, roughness:.97, flatShading:true, side:THREE.DoubleSide});
-  const inner=new THREE.MeshStandardMaterial({color:0x7d6748, roughness:1, side:THREE.DoubleSide, emissive:0x2e2213, emissiveIntensity:1.0});
-  const lamM=new THREE.MeshStandardMaterial({color:0xffe6b0, emissive:0xffc867, emissiveIntensity:2.4, roughness:.5});
+  const B=44, H=68, OFF=WALL+B+18;
+  const stone=new THREE.MeshStandardMaterial({color:0xd7bd93, roughness:.94, side:THREE.DoubleSide,
+    normalMap:TX.wallN, normalScale:new THREE.Vector2(.55,.55)});
   const L=Math.hypot(B,H);
-  const faceGeo=(hole)=>{
+  const faceGeo=()=>{
     const s=new THREE.Shape();
     s.moveTo(-B,0); s.lineTo(B,0); s.lineTo(0,L); s.closePath();
-    if(hole){
-      const h=new THREE.Path();
-      const hh=GH*L/H;
-      h.moveTo(-GW,0.0); h.lineTo(GW,0.0); h.lineTo(GW,hh); h.lineTo(-GW,hh); h.closePath();
-      s.holes.push(h);
-    }
     return new THREE.ShapeGeometry(s);
   };
   const grp=new THREE.Group();
-  const mk=(hole,u,v,org)=>{
-    const m=new THREE.Mesh(faceGeo(hole), stone);
+  const mk=(u,v,org)=>{
+    const m=new THREE.Mesh(faceGeo(), stone);
     const U=new THREE.Vector3(u[0],u[1],u[2]).normalize();
     const V=new THREE.Vector3(v[0],v[1],v[2]).normalize();
     const Nn=new THREE.Vector3().crossVectors(U,V).normalize();
@@ -1449,21 +1457,13 @@ function buildRoadPyramid(g){
     m.matrix.makeBasis(U,V,Nn).setPosition(org[0],org[1],org[2]);
     return m;
   };
-  grp.add(mk(true,  [1,0,0],  [0,H,-B], [0,0,B]));
-  grp.add(mk(true,  [-1,0,0], [0,H,B],  [0,0,-B]));
-  grp.add(mk(false, [0,0,-1], [-B,H,0], [B,0,0]));
-  grp.add(mk(false, [0,0,1],  [B,H,0],  [-B,0,0]));
-  /* ممر داخل الهرم */
-  const cw=new THREE.Mesh(new THREE.BoxGeometry(1.2,GH,B*2-4), inner); cw.position.set(-GW-0.6,GH/2,0); grp.add(cw);
-  const cw2=cw.clone(); cw2.position.x=GW+0.6; grp.add(cw2);
-  const ceil=new THREE.Mesh(new THREE.BoxGeometry(GW*2+2.4,1.0,B*2-16), inner); ceil.position.set(0,GH+0.5,0); grp.add(ceil);
-  for(let k=-3;k<=3;k++){
-    const l=new THREE.Mesh(new THREE.BoxGeometry(2.4,0.16,0.7), lamM);
-    l.position.set(0,GH-0.25,k*20); grp.add(l);
-    const l2=l.clone(); l2.position.x=-GW+1.6; grp.add(l2);
-    const l3=l.clone(); l3.position.x=GW-1.6; grp.add(l3);
-  }
-  grp.position.set(pt.x, pt.y-0.6, pt.z);
+  grp.add(mk([1,0,0],[0,H,-B],[0,0,B]));
+  grp.add(mk([-1,0,0],[0,H,B],[0,0,-B]));
+  grp.add(mk([0,0,-1],[-B,H,0],[B,0,0]));
+  grp.add(mk([0,0,1],[B,H,0],[-B,0,0]));
+  const base=new THREE.Mesh(new THREE.BoxGeometry(B*2.15,1.8,B*2.15), stone);
+  base.position.y=0.3; grp.add(base);
+  grp.position.set(pt.x+nr.x*OFF, pt.y-1.0, pt.z+nr.z*OFF);
   grp.rotation.y=ry;
   g.add(grp);
 }
@@ -1646,9 +1646,11 @@ function buildStanleyBridge(g){
   const i0=fIdx(b.f0), i1=fIdx(b.f1);
   const cnt=((i1-i0)+N)%N;
   const W=WALL+1.7;
-  const stone=new THREE.MeshStandardMaterial({color:0xe8dfc8, roughness:.88, side:THREE.DoubleSide});
-  const stoneD=new THREE.MeshStandardMaterial({color:0xcfc4a8, roughness:.94, side:THREE.DoubleSide});
-  const deckM=new THREE.MeshStandardMaterial({color:0xa9a190, roughness:.95, side:THREE.DoubleSide});
+  const stone=new THREE.MeshStandardMaterial({color:0xc7bb9f, roughness:.92, side:THREE.DoubleSide,
+    normalMap:TX.wallN, normalScale:new THREE.Vector2(.45,.45)});
+  const stoneD=new THREE.MeshStandardMaterial({color:0xa79c83, roughness:.95, side:THREE.DoubleSide,
+    normalMap:TX.wallN, normalScale:new THREE.Vector2(.40,.40)});
+  const deckM=new THREE.MeshStandardMaterial({color:0x8b8474, roughness:.96, side:THREE.DoubleSide});
   /* بلاطة الكوبري + الحوائط الجانبية */
   g.add(bandRange(i0,cnt,-W,W,i=>P[i].y-0.5, deckM));
   g.add(bandRange(i0,cnt,-W,-W+1.1,i=>P[i].y-1.9, stoneD));
@@ -2003,7 +2005,7 @@ function buildNightCity(){
       x.fillStyle=g; x.fillRect(0,0,S,S);
       const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
     })();
-    const coneMat=new THREE.MeshBasicMaterial({map:coneTex, color:0xffd9a8, transparent:true, opacity:.07,
+    const coneMat=new THREE.MeshBasicMaterial({map:coneTex, color:0xffd9a8, transparent:true, opacity:.045,
       blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, fog:true});
     const cones=[], heads=[];
     for(const L of LAMPS){
@@ -3782,6 +3784,20 @@ const curTrack=(new URLSearchParams(location.search).get('track')||'giza');
       location.search='?track='+t[0];
     });
     box.appendChild(b);
+    const row=$('trkRow');
+    if(row){
+      const b2=document.createElement('button');
+      b2.className='tchip'+(t[0]===curTrack?' on':'')+(t[2]?'':' soon');
+      b2.textContent=t[1]+(t[2]?'':' · قريباً'); b2.dataset.t=t[0];
+      b2.addEventListener('click',function(e){
+        e.preventDefault(); e.stopPropagation();
+        if(t[0]===curTrack) return;
+        if(!t[2]){ toast('مضمار '+t[1]+' لسه بيتبني'); return; }
+        try{ localStorage.setItem('ark_track',t[0]); }catch(x){}
+        location.search='?track='+t[0];
+      });
+      row.appendChild(b2);
+    }
   });
   if(btn) btn.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); pop.classList.add('on'); });
   if(pop) pop.addEventListener('click',function(e){ if(e.target===pop) pop.classList.remove('on'); });
@@ -3933,6 +3949,7 @@ function todApply(){
     if(w.uniforms.uFog) w.uniforms.uFog.value.copy(NIGHT.back).multiplyScalar(0.75).lerp(_t1.setHex(0xc3d8e2), 1-n);
     if(w.uniforms.uDeep) w.uniforms.uDeep.value.set(0.004,0.026,0.050).lerp(_t2.setRGB(0.03,0.15,0.25), 1-n);
     if(w.uniforms.uShal) w.uniforms.uShal.value.set(0.012,0.062,0.095).lerp(_t2.setRGB(0.06,0.30,0.42), 1-n);
+    if(w.uniforms.uCaust) w.uniforms.uCaust.value = lerp(0.35, 1.0, 1-n);
   }
   /* الأسفلت: ناشف ومطفي بالنهار، مبلول ولامع بالليل */
   if(REFL_UNI && REFL_UNI.uReflStrength) REFL_UNI.uReflStrength.value = lerp(0.05, 0.34, n);
