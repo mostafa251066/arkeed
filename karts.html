@@ -314,6 +314,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
+
 /* =========================================================
    سباق الكارتات — أركيد
    ========================================================= */
@@ -716,9 +717,9 @@ function texNeon(txt, colHex){
       void main(){
         float h = clamp(vDir.y, -0.25, 1.0);
         vec3 c = mix(hor, top, pow(clamp(h*1.30+0.08,0.,1.),0.80));
-        float g = pow(max(0.0, normalize(vec3(vDir.x,0.0,vDir.z)).z), 26.0);
-        float spot = smoothstep(0.09, 0.0, abs(vDir.y-0.008));
-        c += glow * g * spot * 0.30;
+        float g = pow(max(0.0, normalize(vec3(vDir.x,0.0,vDir.z)).z), 340.0);
+        float spot = smoothstep(0.05, 0.0, abs(vDir.y-0.006));
+        c += glow * g * spot * 0.45;
         c = mix(c, back, smoothstep(0.04, -0.18, vDir.y));
         gl_FragColor = vec4(c,1.);
       }`
@@ -1757,13 +1758,13 @@ function buildNightCity(){
       x.fillStyle=g; x.fillRect(0,0,S,S);
       const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
     })();
-    const coneMat=new THREE.MeshBasicMaterial({map:coneTex, color:0xffcf8a, transparent:true, opacity:.16,
+    const coneMat=new THREE.MeshBasicMaterial({map:coneTex, color:0xffd9a8, transparent:true, opacity:.07,
       blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, fog:true});
     const cones=[], heads=[];
     for(const L of LAMPS){
       const s=L.s||1;
       const head={x:L.x+Math.cos(L.ry||0)*1.02*s, y:L.y+5.05*s, z:L.z-Math.sin(L.ry||0)*1.02*s};
-      cones.push({geo:new THREE.ConeGeometry(3.6,5.2,10,1,true), pos:[head.x,head.y-2.6,head.z]});
+      cones.push({geo:new THREE.ConeGeometry(2.7,4.6,10,1,true), pos:[head.x,head.y-2.3,head.z]});
       heads.push({geo:new THREE.SphereGeometry(0.27,7,6), pos:[head.x,head.y,head.z]});
     }
     world.add(new THREE.Mesh(mergeGeoList(cones,true), coneMat));
@@ -2005,16 +2006,16 @@ function loftBody(stations, K){
   return g;
 }
 const CAR_BODY = loftBody([
-  {z:-2.10, w:0.58, yb:0.34, yt:0.66, n:2.2},
-  {z:-1.92, w:0.86, yb:0.28, yt:0.74, n:2.5},
-  {z:-1.55, w:1.00, yb:0.24, yt:0.78, n:2.7},
-  {z:-1.08, w:0.96, yb:0.22, yt:0.75, n:3.0},
-  {z:-0.52, w:0.90, yb:0.22, yt:0.72, n:3.0},
-  {z: 0.06, w:0.88, yb:0.22, yt:0.70, n:3.0},
-  {z: 0.62, w:0.90, yb:0.22, yt:0.66, n:2.9},
-  {z: 1.22, w:0.93, yb:0.24, yt:0.60, n:2.7},
-  {z: 1.76, w:0.80, yb:0.26, yt:0.50, n:2.5},
-  {z: 2.06, w:0.52, yb:0.30, yt:0.42, n:2.2},
+  {z:-2.10, w:0.60, yb:0.30, yt:0.66, n:2.2},
+  {z:-1.92, w:0.88, yb:0.20, yt:0.74, n:2.5},
+  {z:-1.55, w:1.00, yb:0.15, yt:0.78, n:2.7},
+  {z:-1.08, w:0.96, yb:0.14, yt:0.75, n:3.0},
+  {z:-0.52, w:0.90, yb:0.14, yt:0.72, n:3.0},
+  {z: 0.06, w:0.88, yb:0.14, yt:0.70, n:3.0},
+  {z: 0.62, w:0.90, yb:0.14, yt:0.66, n:2.9},
+  {z: 1.22, w:0.93, yb:0.16, yt:0.60, n:2.7},
+  {z: 1.76, w:0.80, yb:0.20, yt:0.50, n:2.5},
+  {z: 2.06, w:0.52, yb:0.26, yt:0.42, n:2.2},
 ], 24);
 /* قمرة مقفولة: زجاج واحد شفاف فوق الكابينة */
 const CAR_GLASS = loftBody([
@@ -2040,17 +2041,21 @@ function tireGeo(r,w){
 }
 function rimGeo(r,w){
   const parts=[];
-  const disc=new THREE.CylinderGeometry(r*0.56,r*0.56,w*0.16,22); disc.rotateZ(Math.PI/2);
-  parts.push({geo:disc, color:0xffffff});
-  const ring=new THREE.TorusGeometry(r*0.52, r*0.055, 6, 22); ring.rotateY(Math.PI/2);
+  const ring=new THREE.TorusGeometry(r*0.52, r*0.06, 6, 22); ring.rotateY(Math.PI/2);
   parts.push({geo:ring, color:0xffffff});
-  const hub=new THREE.CylinderGeometry(r*0.12,r*0.12,w*0.26,10); hub.rotateZ(Math.PI/2);
-  parts.push({geo:hub, color:0x3a3b44});
+  for(let k=0;k<5;k++){
+    const a=k/5*Math.PI*2;
+    const sp=new THREE.BoxGeometry(w*0.42, r*0.44, 0.06);
+    sp.translate(0, r*0.26, 0); sp.rotateX(a);
+    parts.push({geo:sp, color:0xffffff});
+  }
+  const hub=new THREE.CylinderGeometry(r*0.15,r*0.15,w*0.55,10); hub.rotateZ(Math.PI/2);
+  parts.push({geo:hub, color:0x2a2b33});
   return mergeParts(parts);
 }
 
 const GEO = {
-  arch:     new THREE.TorusGeometry(0.40,0.05,6,16),
+  arch:     new THREE.TorusGeometry(0.375,0.030,6,20),
   wing:     new RoundedBoxGeometry(1.68,0.07,0.36,1,0.03),
   strut:    new RoundedBoxGeometry(0.07,0.26,0.13,1,0.02),
   mirror:   new RoundedBoxGeometry(0.20,0.09,0.13,1,0.03),
@@ -2066,6 +2071,9 @@ const GEO = {
   flameC:   new THREE.ConeGeometry(0.10,0.85,8),
   flameO:   new THREE.ConeGeometry(0.17,1.10,8),
   blob:     new THREE.PlaneGeometry(2.7,4.5),
+  well:     new THREE.CircleGeometry(0.42, 16),
+  lineW:    new THREE.BoxGeometry(1.45, 0.014, 0.022),
+  lineV:    new THREE.BoxGeometry(0.014, 0.30, 0.022),
   tireF:    tireGeo(0.315,0.25),
   tireR:    tireGeo(0.345,0.30),
 };
@@ -2079,7 +2087,7 @@ const KART_GLASS = new THREE.MeshStandardMaterial({color:0x9fcbe8, roughness:0.0
   transparent:true, opacity:0.26, envMapIntensity:1.9, side:THREE.DoubleSide, depthWrite:false});
 const KART_DARK  = new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.55, metalness:0.25, envMapIntensity:0.9});
 const KART_TIRE  = new THREE.MeshStandardMaterial({color:0x1d1f26, roughness:0.85, metalness:0.05, envMapIntensity:0.7});
-const KART_RIM   = new THREE.MeshStandardMaterial({color:0xd2d8e2, roughness:0.40, metalness:0.55, envMapIntensity:1.6});
+const KART_RIM   = new THREE.MeshStandardMaterial({color:0xe8edf5, roughness:0.34, metalness:0.60, envMapIntensity:2.0});
 const KART_HEAD  = new THREE.MeshStandardMaterial({color:0xfff3d6, emissive:0xffe9b8, emissiveIntensity:0.85, roughness:0.12, metalness:0.1});
 const KART_TAIL  = new THREE.MeshStandardMaterial({color:0xff2a18, emissive:0xff2a14, emissiveIntensity:1.15, roughness:0.30});
 const KART_FLAME_C = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.95,
@@ -2252,6 +2260,16 @@ function makeKart(ch){
   /* ---- الطلاء: جسم منحني + رفارف + جناح + مرايات ---- */
   const bodyMesh=new THREE.Mesh(mergeParts([
     {geo:CAR_BODY, color:ch.body},
+    {geo:GEO.arch, color:ch.body, pos:[-0.930,0.345, 1.15], rot:[0,Math.PI/2,0]},
+    {geo:GEO.arch, color:ch.body, pos:[ 0.930,0.345, 1.15], rot:[0,Math.PI/2,0]},
+    {geo:GEO.arch, color:ch.body, pos:[-0.960,0.375,-1.20], rot:[0,Math.PI/2,0]},
+    {geo:GEO.arch, color:ch.body, pos:[ 0.960,0.375,-1.20], rot:[0,Math.PI/2,0]},
+    {geo:GEO.lineW, color:0x101218, pos:[0,0.668,0.60]},
+    {geo:GEO.lineW, color:0x101218, pos:[0,0.742,-1.14]},
+    {geo:GEO.lineV, color:0x101218, pos:[-0.905,0.44,0.30]},
+    {geo:GEO.lineV, color:0x101218, pos:[ 0.905,0.44,0.30]},
+    {geo:GEO.lineV, color:0x101218, pos:[-0.905,0.44,-0.62]},
+    {geo:GEO.lineV, color:0x101218, pos:[ 0.905,0.44,-0.62]},
     {geo:GEO.wing, color:ch.body, pos:[0,0.92,-1.86], rot:[-0.08,0,0]},
     {geo:GEO.mirror, color:ch.body, pos:[-0.92,0.76,0.34]},
     {geo:GEO.mirror, color:ch.body, pos:[ 0.92,0.76,0.34]},
@@ -2281,6 +2299,13 @@ function makeKart(ch){
     {geo:GEO.tail, color:0xffffff, pos:[-0.50,0.62,-1.99]},
     {geo:GEO.tail, color:0xffffff, pos:[ 0.50,0.62,-1.99]},
   ]), KART_TAIL));
+  /* ---- تجاويف العجل ---- */
+  g.add(new THREE.Mesh(mergeParts([
+    {geo:GEO.well, color:0x0a0b10, pos:[-0.90,0.345, 1.15], rot:[0,Math.PI/2,0]},
+    {geo:GEO.well, color:0x0a0b10, pos:[ 0.90,0.345, 1.15], rot:[0,Math.PI/2,0]},
+    {geo:GEO.well, color:0x0a0b10, pos:[-0.93,0.375,-1.20], rot:[0,Math.PI/2,0]},
+    {geo:GEO.well, color:0x0b0c11, pos:[ 0.93,0.375,-1.20], rot:[0,Math.PI/2,0]},
+  ]), new THREE.MeshStandardMaterial({color:0x0a0b10, roughness:0.9, metalness:0.0})));
   /* ---- العجل ---- */
   const wheels=[];
   const wpos=[[-0.84,0.315,1.05],[0.84,0.315,1.05],[-0.88,0.345,-1.15],[0.88,0.345,-1.15]];
@@ -3637,7 +3662,47 @@ document.addEventListener('touchmove',e=>{ if(e.touches.length>1) e.preventDefau
 /* =========================================================
    Post: HDR + bloom على أقوى الأضواء بس + ACES
    ========================================================= */
-var COMPOSER=null, BLOOM=null;
+var COMPOSER=null, BLOOM=null, MOTION=null, DEPTH_RT=null, DEPTH_MAT=null;
+const REDUCE_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const MB_SHADER = {
+  uniforms:{ tDiffuse:{value:null}, tDepth:{value:null},
+    uInvProj:{value:new THREE.Matrix4()}, uCamWorld:{value:new THREE.Matrix4()},
+    uPrevVP:{value:new THREE.Matrix4()}, uStrength:{value:1.0},
+    uTimeScale:{value:1.0}, uRes:{value:new THREE.Vector2(1,1)} },
+  vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader:`
+    varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform sampler2D tDepth;
+    uniform mat4 uInvProj; uniform mat4 uCamWorld; uniform mat4 uPrevVP;
+    uniform float uStrength; uniform float uTimeScale; uniform vec2 uRes;
+    float unpackD(vec4 v){ return dot(v, vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0)); }
+    void main(){
+      vec4 base = texture2D(tDiffuse, vUv);
+      float d = unpackD(texture2D(tDepth, vUv));
+      if(d >= 0.9995){ gl_FragColor = base; return; }
+      vec4 clip = vec4(vUv*2.0-1.0, d*2.0-1.0, 1.0);
+      vec4 vp = uInvProj * clip; vp /= vp.w;
+      float dist = -vp.z;
+      float mask = smoothstep(20.0, 40.0, dist) * (1.0 - smoothstep(340.0, 720.0, dist));
+      if(mask <= 0.002){ gl_FragColor = base; return; }
+      vec4 wp = uCamWorld * vec4(vp.xyz, 1.0);
+      vec4 pc = uPrevVP * wp;
+      vec2 pUv = (pc.xy / max(0.0001, pc.w)) * 0.5 + 0.5;
+      vec2 vel = (vUv - pUv) * uStrength * uTimeScale * mask;
+      float px = length(vel * uRes);
+      vel *= min(1.0, 30.0 / max(px, 0.0001));
+      vec3 sum = base.rgb; float wsum = 1.0;
+      for(int i=1;i<=4;i++){
+        float f = float(i)/4.0;
+        float w = 1.0 - f*0.55;
+        sum += texture2D(tDiffuse, vUv - vel*f).rgb * w;
+        sum += texture2D(tDiffuse, vUv + vel*f).rgb * w;
+        wsum += 2.0*w;
+      }
+      gl_FragColor = vec4(sum/wsum, base.a);
+    }`
+};
+let PREV_VP = new THREE.Matrix4();
 {
   COMPOSER = new EffectComposer(renderer);
   COMPOSER.addPass(new RenderPass(scene, camera));
@@ -3645,12 +3710,38 @@ var COMPOSER=null, BLOOM=null;
      Q().high?0.30:0.24, 0.60, 1.75);
   COMPOSER.addPass(BLOOM);
   COMPOSER.addPass(new OutputPass());
+  DEPTH_RT = new THREE.WebGLRenderTarget(2,2,{ minFilter:THREE.NearestFilter, magFilter:THREE.NearestFilter });
+  DEPTH_MAT = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  MOTION = new ShaderPass(MB_SHADER);
+  MOTION.enabled = !REDUCE_MOTION;
+  COMPOSER.addPass(MOTION);
   COMPOSER.setSize(window.innerWidth, window.innerHeight);
 }
 let FRAME_N=0;
 function renderFrame(dt){
   FRAME_N++;
   if(typeof renderReflection==='function') renderReflection(dt);
+  if(MOTION && MOTION.enabled){
+    const dw=Math.max(2, Math.floor(window.innerWidth*0.34));
+    const dh=Math.max(2, Math.floor(window.innerHeight*0.34));
+    if(DEPTH_RT.width!==dw || DEPTH_RT.height!==dh) DEPTH_RT.setSize(dw,dh);
+    const prevOverride = scene.overrideMaterial;
+    const prevTarget = renderer.getRenderTarget();
+    scene.overrideMaterial = DEPTH_MAT;
+    renderer.setRenderTarget(DEPTH_RT);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(prevTarget);
+    scene.overrideMaterial = prevOverride;
+    const u = MOTION.uniforms;
+    u.tDepth.value = DEPTH_RT.texture;
+    u.uInvProj.value.copy(camera.projectionMatrixInverse);
+    u.uCamWorld.value.copy(camera.matrixWorld);
+    u.uPrevVP.value.copy(PREV_VP);
+    u.uTimeScale.value = Math.min(2.0, Math.max(0.4, dt*60));
+    u.uRes.value.set(window.innerWidth, window.innerHeight);
+  }
+  PREV_VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   COMPOSER.render();
 }
 
