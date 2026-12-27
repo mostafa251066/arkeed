@@ -623,10 +623,10 @@ function texEnvNight(){
   g.addColorStop(1.00,'#0a0c12');
   x.fillStyle=g; x.fillRect(0,0,W,H);
   // وهج دافئ آخر الشارع
-  const gg=x.createRadialGradient(W*0.5,H*0.50,8,W*0.5,H*0.50,W*0.30);
-  gg.addColorStop(0,'rgba(255,168,86,.95)');
-  gg.addColorStop(.40,'rgba(255,120,50,.32)');
-  gg.addColorStop(1,'rgba(255,120,50,0)');
+  const gg=x.createRadialGradient(W*0.5,H*0.505,4,W*0.5,H*0.505,W*0.075);
+  gg.addColorStop(0,'rgba(255,178,104,.55)');
+  gg.addColorStop(.45,'rgba(255,132,62,.16)');
+  gg.addColorStop(1,'rgba(255,132,62,0)');
   x.fillStyle=gg; x.fillRect(0,0,W,H);
   // أشرطة ضوء ملوّنة على الجانبين
   const cols=['#ff3d7f','#38d6ff','#ffc24a','#b46bff','#7cff6b','#ff6b3d'];
@@ -710,9 +710,9 @@ function texNeon(txt, colHex){
       void main(){
         float h = clamp(vDir.y, -0.25, 1.0);
         vec3 c = mix(hor, top, pow(clamp(h*1.30+0.08,0.,1.),0.80));
-        float g = pow(max(0.0, normalize(vec3(vDir.x,0.0,vDir.z)).z), 9.0);
-        float band = smoothstep(0.16, 0.0, abs(vDir.y-0.01));
-        c += glow * g * band * 0.30;
+        float g = pow(max(0.0, normalize(vec3(vDir.x,0.0,vDir.z)).z), 26.0);
+        float spot = smoothstep(0.09, 0.0, abs(vDir.y-0.008));
+        c += glow * g * spot * 0.30;
         c = mix(c, back, smoothstep(0.04, -0.18, vDir.y));
         gl_FragColor = vec4(c,1.);
       }`
@@ -904,7 +904,7 @@ const REFL_GLSL = `
     refl += texture2D(tReflect, ruv + duv).rgb * 0.40;
     refl += texture2D(tReflect, ruv + duv - vec2(0.0,  k)).rgb * 0.30;
   }
-  float amt = uReflStrength * mix(0.16, 1.0, farF) * mix(0.30, 1.0, fres) * mix(0.50, 1.0, puddle);
+  float amt = uReflStrength * mix(0.10, 1.0, farF) * mix(0.22, 1.0, fres) * mix(0.10, 1.35, puddle);
   outgoingLight = mix(outgoingLight, refl, clamp(amt, 0.0, 0.92));
 }
 `;
@@ -2026,25 +2026,20 @@ function tireGeo(r,w){
     const a=-Math.PI/2+Math.PI*i/seg;
     pts.push(new THREE.Vector2(r*0.80+r*0.20*Math.cos(a), Math.sin(a)*w*0.5));
   }
-  pts.push(new THREE.Vector2(r*0.58, w*0.5));
-  pts.push(new THREE.Vector2(r*0.58, -w*0.5));
+  pts.push(new THREE.Vector2(r*0.52, w*0.5));
+  pts.push(new THREE.Vector2(r*0.52, -w*0.5));
   const g=new THREE.LatheGeometry(pts, 22);
   g.rotateZ(Math.PI/2);
   return g;
 }
 function rimGeo(r,w){
   const parts=[];
-  const ring=new THREE.TorusGeometry(r*0.50, r*0.075, 6, 20);
-  ring.rotateY(Math.PI/2);
+  const disc=new THREE.CylinderGeometry(r*0.56,r*0.56,w*0.16,22); disc.rotateZ(Math.PI/2);
+  parts.push({geo:disc, color:0xffffff});
+  const ring=new THREE.TorusGeometry(r*0.52, r*0.055, 6, 22); ring.rotateY(Math.PI/2);
   parts.push({geo:ring, color:0xffffff});
-  const hub=new THREE.CylinderGeometry(r*0.15,r*0.15,w*0.86,10); hub.rotateZ(Math.PI/2);
-  parts.push({geo:hub, color:0x2a2b33});
-  for(let k=0;k<5;k++){
-    const a=k/5*Math.PI*2;
-    const sp=new THREE.BoxGeometry(w*0.30, r*0.40, 0.055);
-    sp.translate(0, r*0.24, 0); sp.rotateX(a);
-    parts.push({geo:sp, color:0xffffff});
-  }
+  const hub=new THREE.CylinderGeometry(r*0.12,r*0.12,w*0.26,10); hub.rotateZ(Math.PI/2);
+  parts.push({geo:hub, color:0x3a3b44});
   return mergeParts(parts);
 }
 
