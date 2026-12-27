@@ -1646,10 +1646,10 @@ function buildStanleyBridge(g){
   const i0=fIdx(b.f0), i1=fIdx(b.f1);
   const cnt=((i1-i0)+N)%N;
   const W=WALL+1.7;
-  const stone=new THREE.MeshStandardMaterial({color:0xa2957a, roughness:.93, side:THREE.DoubleSide,
-    normalMap:TX.wallN, normalScale:new THREE.Vector2(.50,.50)});
-  const stoneD=new THREE.MeshStandardMaterial({color:0x877c66, roughness:.96, side:THREE.DoubleSide,
-    normalMap:TX.wallN, normalScale:new THREE.Vector2(.45,.45)});
+  const stone=new THREE.MeshStandardMaterial({color:0x8e8368, roughness:.94, side:THREE.DoubleSide,
+    normalMap:TX.wallN, normalScale:new THREE.Vector2(.60,.60)});
+  const stoneD=new THREE.MeshStandardMaterial({color:0x6f6653, roughness:.97, side:THREE.DoubleSide,
+    normalMap:TX.wallN, normalScale:new THREE.Vector2(.55,.55)});
   const deckM=new THREE.MeshStandardMaterial({color:0x6f6a5c, roughness:.97, side:THREE.DoubleSide});
   /* بلاطة الكوبري + الحوائط الجانبية */
   g.add(bandRange(i0,cnt,-W,W,i=>P[i].y-0.5, deckM));
@@ -1662,12 +1662,9 @@ function buildStanleyBridge(g){
   g.add(bandRange(i0,cnt, W-0.42, W,i=>P[i].y+1.95, stone));
   g.add(bandRange(i0,cnt,-W,-W+0.30,i=>P[i].y+1.35, stoneD));
   g.add(bandRange(i0,cnt, W-0.30, W,i=>P[i].y+1.35, stoneD));
-  const posts=[];
-  for(let k=0;k<=cnt;k+=3){
-    const i=(i0+k)%N, p=P[i], nr=NR[i], tg=TG[i];
-    for(const sg of [-1,1]) posts.push({x:p.x+nr.x*W*sg, y:p.y+1.28, z:p.z+nr.z*W*sg, ry:Math.atan2(tg.x,tg.z), s:1});
-  }
-  instancedScaled(new THREE.BoxGeometry(0.46,1.55,0.46), stone, posts, 1);
+  /* سور حجري مصمت على الجنبين */
+  g.add(sideWall(i0,cnt,-W,-0.5,1.45,stoneD));
+  g.add(sideWall(i0,cnt, W,-0.5,1.45,stoneD));
   /* عمدان + عقود الكوبري */
   const piers=[], arches=[];
   const step=9;
@@ -1700,11 +1697,6 @@ function buildStanleyBridge(g){
       t.position.set(p.x+nr.x*(W-1.6)*sg, p.y-1.4, p.z+nr.z*(W-1.6)*sg);
       t.rotation.y=ry; g.add(t);
     }
-  }
-  /* أعمدة نور على الكوبري */
-  for(let k=4;k<cnt;k+=8){
-    const i=(i0+k)%N, p=P[i], tg=TG[i];
-    for(const sg of [-1,1]) addLamp(p.x+NR[i].x*(W-0.5)*sg, p.y+1.9, p.z+NR[i].z*(W-0.5)*sg, Math.atan2(tg.x,tg.z));
   }
   /* البحر تحت الكوبري */
   const wm=waterMat(); WATERS.push(wm);
@@ -3923,8 +3915,8 @@ function todApply(){
   /* الضباب */
   scene.fog.color.copy(DAYPAL.fog).lerp(NIGHT.back, n);
   scene.fog.color.lerp(_t1.setHex(0x9aa2ac), cl*0.5);
-  scene.fog.near = lerp(480, 85, n)*(1-cl*0.45);
-  scene.fog.far  = lerp(Q().fogFar*2.10, Q().fogFar*0.90, n)*(1-cl*0.35);
+  scene.fog.near = lerp(700, 85, n)*(1-cl*0.50);
+  scene.fog.far  = lerp(Q().fogFar*2.60, Q().fogFar*0.90, n)*(1-cl*0.40);
   /* الشمس والسما */
   sun.intensity = lerp(1.75, 0.55, n)*(1-cl*0.60);
   sun.color.copy(_t1.setHex(0xfff2d8)).lerp(_t2.setHex(0xa9c1e8), n).lerp(_t3.setHex(0xd9dde4), cl*0.55);
