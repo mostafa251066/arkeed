@@ -395,8 +395,8 @@ const TRACK_DEFS = {
     sky:[0x1f8fd8, 0xd8eef2], fog:0xd2e8ee,
     ground:[0xe6d6b4, 0xd8c9a6], edge:[0xe8d9b8, 0xdccfae], plane:0xe4d4b2,
     props:'coast', scale:1.42,
-    ctrl:[[-10,-40,0],[70,-10,1],[120,50,2],[128,120,2],[96,182,1],[30,214,0],[-46,208,0],
-          [-104,168,0],[-128,104,0],[-112,42,0],[-70,-14,0]]
+    ctrl:[[120,50,2],[128,120,2],[96,182,1],[30,214,0],[-46,208,0],[-104,168,0],
+          [-128,104,0],[-112,42,0],[-70,-14,0],[-10,-40,0],[70,-10,1]]
   },
   cairo: {
     name:'القاهرة', tag:'شوارع المدينة والنيل',
@@ -1003,7 +1003,8 @@ function at(f, off, sgn){
 }
 /* شريط الأرض العريض بألوان المحافظات */
 {
-  const g=ribbon(-95,95,-0.12,groundColorAt,26,0.88);
+  const GW=(TRACK==='sharm'||TRACK==='alex')?26:95;
+  const g=ribbon(-GW,GW,-0.35,groundColorAt,26,0.88);
   const m=new THREE.MeshStandardMaterial({vertexColors:true, roughness:1});
   TOD_SURF.push({m, day:new THREE.Color(1,1,1), night:new THREE.Color(NIGHT_GROUND,NIGHT_GROUND,NIGHT_GROUND)});
   const mesh=new THREE.Mesh(g,m); mesh.receiveShadow=Q().shadows; world.add(mesh);
@@ -1143,14 +1144,14 @@ let ROAD_MAT=null, ROAD_MESH=null;
   for(const sgn of [-1,1]){
     const g=ribbon(sgn*HW, sgn*(HW+KERB), 0.05, i=>(Math.floor(i/3)%2)?red:white, 4, 0.55);
     const m=new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85});
-    const mesh=new THREE.Mesh(g,m); mesh.receiveShadow=Q().shadows; world.add(mesh);
+    const mesh=new THREE.Mesh(g,m); mesh.receiveShadow=Q().shadows; /*KERBOFF*/
   }
 }
 /* حافة رملية حول الأسفلت */
 {
   const c1=new THREE.Color(DEF.edge[0]), c2=new THREE.Color(DEF.edge[1]);
   for(const sgn of [-1,1]){
-    const g=ribbon(sgn*(HW+KERB), sgn*(HW+KERB+7), -0.03, i=>(Math.floor(i/6)%2)?c1:c2, 14, 0.55);
+    const g=ribbon(sgn*(HW+KERB), sgn*(HW+KERB+3.5), -0.06, i=>(Math.floor(i/6)%2)?c1:c2, 14, 0.95);
     const m=new THREE.MeshStandardMaterial({vertexColors:true, roughness:1});
     TOD_SURF.push({m, day:new THREE.Color(1,1,1), night:new THREE.Color(NIGHT_GROUND,NIGHT_GROUND,NIGHT_GROUND)});
     const mesh=new THREE.Mesh(g,m); mesh.receiveShadow=Q().shadows; world.add(mesh);
@@ -1257,7 +1258,7 @@ function waterMat(){
   return new THREE.ShaderMaterial({
     side:THREE.DoubleSide,
     uniforms:{uT:{value:0}, uFog:{value:NIGHT.back.clone().multiplyScalar(0.75)},
-      uDeep:{value:new THREE.Vector3(0.004,0.026,0.050)}, uShal:{value:new THREE.Vector3(0.012,0.062,0.095)},
+      uDeep:{value:new THREE.Vector3(0.010,0.055,0.095)}, uShal:{value:new THREE.Vector3(0.035,0.150,0.200)},
       uCaust:{value:1.0}},
     vertexShader:`varying vec2 vUv; varying float vD;
       void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.); vD=-mv.z;
@@ -1268,7 +1269,7 @@ function waterMat(){
         vec3 deep=uDeep, shal=uShal;
         vec3 c=mix(deep,shal, clamp(w*.34+.55,0.,1.));
         float spark = smoothstep(.80,1., sin(vUv.x*7.0+uT*2.0)*sin(vUv.y*6.0-uT*1.6));
-        c += spark*vec3(.55,.7,.75)*.45;
+        c += spark*vec3(.60,.78,.85)*.62;
         /* caustics: شبكة ضوء متحركة على سطح المية */
         vec2 cp = vUv*3.4;
         float t2 = uT*0.55;
@@ -1934,6 +1935,7 @@ function buildSharmTrack(){
     panel.position.set(0,10.5,0.4); bb.add(panel);
     bb.position.set(c.x,c.y,c.z); bb.rotation.y=c.ry; g.add(bb);
   }
+  neonRow(g, 18, 11, 2.6);
   world.add(g);
 }
 
@@ -2303,7 +2305,7 @@ const RAMPS=[];
     const halfW=HW-2.4;
     RAMPS.push({i0, len, h:df.h, halfW});
     const pos=[],col=[],idx=[];
-    const cA=new THREE.Color(0xffd23f), cB=new THREE.Color(0xe4572e);
+    const cA=new THREE.Color(0x3a3f47), cB=new THREE.Color(0x2a2e35);
     for(let s=0;s<len;s++){
       const i=(i0+s)%N, i2=(i0+s+1)%N;
       const h0=df.h*Math.min(1, s/len), h1=df.h*Math.min(1, (s+1)/len);
@@ -2321,7 +2323,7 @@ const RAMPS=[];
     m2.receiveShadow=Q().shadows; world.add(m2);
     const iT=(i0+len)%N;
     const lip=new THREE.Mesh(new THREE.BoxGeometry(2*halfW,0.3,0.9),
-      new THREE.MeshStandardMaterial({color:0xffffff, roughness:.5}));
+      new THREE.MeshStandardMaterial({color:0xffffff, roughness:.5, emissive:0xffffff, emissiveIntensity:0.18}));
     lip.position.set(P[iT].x, P[iT].y+df.h+0.12, P[iT].z);
     lip.rotation.y=Math.atan2(TG[iT].x,TG[iT].z);
     world.add(lip);
