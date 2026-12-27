@@ -2008,12 +2008,12 @@ function loftBody(stations, K){
 const CAR_BODY = loftBody([
   {z:-2.10, w:0.60, yb:0.30, yt:0.66, n:2.2},
   {z:-1.92, w:0.88, yb:0.20, yt:0.74, n:2.5},
-  {z:-1.55, w:1.00, yb:0.15, yt:0.78, n:2.7},
-  {z:-1.08, w:0.96, yb:0.14, yt:0.75, n:3.0},
+  {z:-1.55, w:1.04, yb:0.15, yt:0.78, n:2.7},
+  {z:-1.08, w:1.00, yb:0.14, yt:0.75, n:3.0},
   {z:-0.52, w:0.90, yb:0.14, yt:0.72, n:3.0},
   {z: 0.06, w:0.88, yb:0.14, yt:0.70, n:3.0},
-  {z: 0.62, w:0.90, yb:0.14, yt:0.66, n:2.9},
-  {z: 1.22, w:0.93, yb:0.16, yt:0.60, n:2.7},
+  {z: 0.62, w:0.92, yb:0.14, yt:0.66, n:2.9},
+  {z: 1.22, w:1.00, yb:0.16, yt:0.60, n:2.7},
   {z: 1.76, w:0.80, yb:0.20, yt:0.50, n:2.5},
   {z: 2.06, w:0.52, yb:0.26, yt:0.42, n:2.2},
 ], 24);
@@ -2055,7 +2055,8 @@ function rimGeo(r,w){
 }
 
 const GEO = {
-  arch:     new THREE.TorusGeometry(0.375,0.030,6,20),
+  archF:    new THREE.RingGeometry(0.300,0.430,20),
+  archR:    new THREE.RingGeometry(0.330,0.465,20),
   wing:     new RoundedBoxGeometry(1.68,0.07,0.36,1,0.03),
   strut:    new RoundedBoxGeometry(0.07,0.26,0.13,1,0.02),
   mirror:   new RoundedBoxGeometry(0.20,0.09,0.13,1,0.03),
@@ -2260,10 +2261,10 @@ function makeKart(ch){
   /* ---- الطلاء: جسم منحني + رفارف + جناح + مرايات ---- */
   const bodyMesh=new THREE.Mesh(mergeParts([
     {geo:CAR_BODY, color:ch.body},
-    {geo:GEO.arch, color:ch.body, pos:[-0.930,0.345, 1.15], rot:[0,Math.PI/2,0]},
-    {geo:GEO.arch, color:ch.body, pos:[ 0.930,0.345, 1.15], rot:[0,Math.PI/2,0]},
-    {geo:GEO.arch, color:ch.body, pos:[-0.960,0.375,-1.20], rot:[0,Math.PI/2,0]},
-    {geo:GEO.arch, color:ch.body, pos:[ 0.960,0.375,-1.20], rot:[0,Math.PI/2,0]},
+    {geo:GEO.archF, color:0x0a0b10, pos:[-0.965,0.345, 1.15], rot:[0,Math.PI/2,0]},
+    {geo:GEO.archF, color:0x0a0b10, pos:[ 0.965,0.345, 1.15], rot:[0,Math.PI/2,0]},
+    {geo:GEO.archR, color:0x0a0b10, pos:[-1.005,0.375,-1.20], rot:[0,Math.PI/2,0]},
+    {geo:GEO.archR, color:0x0a0b10, pos:[ 1.005,0.375,-1.20], rot:[0,Math.PI/2,0]},
     {geo:GEO.lineW, color:0x101218, pos:[0,0.668,0.60]},
     {geo:GEO.lineW, color:0x101218, pos:[0,0.742,-1.14]},
     {geo:GEO.lineV, color:0x101218, pos:[-0.905,0.44,0.30]},
@@ -2301,10 +2302,10 @@ function makeKart(ch){
   ]), KART_TAIL));
   /* ---- تجاويف العجل ---- */
   g.add(new THREE.Mesh(mergeParts([
-    {geo:GEO.well, color:0x0a0b10, pos:[-0.90,0.345, 1.15], rot:[0,Math.PI/2,0]},
-    {geo:GEO.well, color:0x0a0b10, pos:[ 0.90,0.345, 1.15], rot:[0,Math.PI/2,0]},
-    {geo:GEO.well, color:0x0a0b10, pos:[-0.93,0.375,-1.20], rot:[0,Math.PI/2,0]},
-    {geo:GEO.well, color:0x0b0c11, pos:[ 0.93,0.375,-1.20], rot:[0,Math.PI/2,0]},
+    {geo:GEO.well, color:0x0a0b10, pos:[-0.93,0.345, 1.15], rot:[0,Math.PI/2,0]},
+    {geo:GEO.well, color:0x0a0b10, pos:[ 0.93,0.345, 1.15], rot:[0,Math.PI/2,0]},
+    {geo:GEO.well, color:0x0a0b10, pos:[-0.97,0.375,-1.20], rot:[0,Math.PI/2,0]},
+    {geo:GEO.well, color:0x0b0c11, pos:[ 0.97,0.375,-1.20], rot:[0,Math.PI/2,0]},
   ]), new THREE.MeshStandardMaterial({color:0x0a0b10, roughness:0.9, metalness:0.0})));
   /* ---- العجل ---- */
   const wheels=[];
