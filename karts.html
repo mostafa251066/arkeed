@@ -710,9 +710,9 @@ function texNeon(txt, colHex){
       void main(){
         float h = clamp(vDir.y, -0.25, 1.0);
         vec3 c = mix(hor, top, pow(clamp(h*1.30+0.08,0.,1.),0.80));
-        float g = pow(max(0.0, normalize(vec3(vDir.x,0.0,vDir.z)).z), 4.0);
-        float band = smoothstep(0.34, 0.0, abs(vDir.y-0.02));
-        c += glow * g * band * 0.75;
+        float g = pow(max(0.0, normalize(vec3(vDir.x,0.0,vDir.z)).z), 9.0);
+        float band = smoothstep(0.16, 0.0, abs(vDir.y-0.01));
+        c += glow * g * band * 0.30;
         c = mix(c, back, smoothstep(0.04, -0.18, vDir.y));
         gl_FragColor = vec4(c,1.);
       }`
@@ -874,6 +874,102 @@ function at(f, off, sgn){
   const m=new THREE.MeshStandardMaterial({vertexColors:true, roughness:1});
   const mesh=new THREE.Mesh(g,m); mesh.receiveShadow=Q().shadows; world.add(mesh);
 }
+/* =========================================================
+   انعكاس الشارع المبلل: كاميرا معكوسة + render target بنص الدقة
+   ========================================================= */
+const REFL_UNI = {
+  tReflect:{value:null},
+  uPuddle:{value:null},
+  uReflMatrix:{value:new THREE.Matrix4()},
+  uReflStrength:{value:0.34},
+  uCamPos:{value:new THREE.Vector3()}
+};
+const REFL_GLSL = `
+{
+  vec2 ruv = vReflCoord.xy / max(0.0001, vReflCoord.w);
+  float pud = texture2D(uPuddle, vWPos.xz*0.030).r;
+  float puddle = smoothstep(0.55, 0.74, pud);
+  vec3 V = normalize(uCamPos - vWPos);
+  float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.9);
+  float dist = length(uCamPos - vWPos);
+  float farF = smoothstep(10.0, 200.0, dist);
+  float wob = (texture2D(uPuddle, vWPos.xz*0.19).r - 0.5) * 0.006;
+  vec2 duv = vec2(wob, wob*1.7);
+  vec3 refl;
+  if(puddle > 0.55){
+    refl = texture2D(tReflect, ruv + duv).rgb;
+  } else {
+    float k = 0.0045;
+    refl  = texture2D(tReflect, ruv + duv + vec2(0.0,  k)).rgb * 0.30;
+    refl += texture2D(tReflect, ruv + duv).rgb * 0.40;
+    refl += texture2D(tReflect, ruv + duv - vec2(0.0,  k)).rgb * 0.30;
+  }
+  float amt = uReflStrength * mix(0.16, 1.0, farF) * mix(0.30, 1.0, fres) * mix(0.50, 1.0, puddle);
+  outgoingLight = mix(outgoingLight, refl, clamp(amt, 0.0, 0.92));
+}
+`;
+let REFL_RT=null, MIRROR=null, REFL_EVERY=1, REFL_FRAME=0, REFL_OK=false;
+const _rv=new THREE.Vector3(), _rt=new THREE.Vector3(), _rp=new THREE.Vector3();
+const _rq=new THREE.Vector4(), _rplane=new THREE.Plane(), _rmat=new THREE.Matrix4();
+function initReflection(){
+  const w=Math.max(160, Math.floor(window.innerWidth*Q().dpr*0.5));
+  const h=Math.max(120, Math.floor(window.innerHeight*Q().dpr*0.5));
+  REFL_RT = new THREE.WebGLRenderTarget(w,h,{ type:THREE.HalfFloatType, depthBuffer:true, stencilBuffer:false });
+  REFL_RT.texture.colorSpace = THREE.NoColorSpace;
+  REFL_UNI.tReflect.value = REFL_RT.texture;
+  REFL_UNI.uPuddle.value = TX.puddle;
+  MIRROR = new THREE.PerspectiveCamera();
+  REFL_OK = true;
+}
+const REFL_HIDE=[];
+function renderReflection(dt){
+  if(!REFL_OK || !ROAD_MESH) return;
+  REFL_FRAME++;
+  if(REFL_EVERY>1 && (REFL_FRAME % REFL_EVERY)!==0) return;
+  const planeY = 0.02;
+  const camPos = _rv.setFromMatrixPosition(camera.matrixWorld);
+  if(camPos.y <= planeY+0.15) return;
+  REFL_UNI.uCamPos.value.copy(camPos);
+  MIRROR.fov = camera.fov; MIRROR.aspect = camera.aspect; MIRROR.near = camera.near; MIRROR.far = camera.far;
+  MIRROR.position.set(camPos.x, 2*planeY - camPos.y, camPos.z);
+  _rmat.extractRotation(camera.matrixWorld);
+  const fwd = _rt.set(0,0,-1).applyMatrix4(_rmat);
+  const up  = _rp.set(0,1,0).applyMatrix4(_rmat);
+  MIRROR.up.set(up.x, -up.y, up.z);
+  MIRROR.lookAt(MIRROR.position.x+fwd.x, MIRROR.position.y-fwd.y, MIRROR.position.z+fwd.z);
+  MIRROR.updateMatrixWorld();
+  MIRROR.projectionMatrix.copy(camera.projectionMatrix);
+  // قص كل اللي تحت الأرض
+  _rplane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0,1,0), new THREE.Vector3(0,planeY,0));
+  _rplane.applyMatrix4(MIRROR.matrixWorldInverse);
+  _rq.set(_rplane.normal.x, _rplane.normal.y, _rplane.normal.z, _rplane.constant);
+  const pm = MIRROR.projectionMatrix.elements;
+  const qx = (Math.sign(_rq.x) + pm[8]) / pm[0];
+  const qy = (Math.sign(_rq.y) + pm[9]) / pm[5];
+  const qz = -1.0;
+  const qw = (1.0 + pm[10]) / pm[14];
+  const dot = _rq.x*qx + _rq.y*qy + _rq.z*qz + _rq.w*qw;
+  _rq.multiplyScalar(2.0/Math.max(0.0001,dot));
+  pm[2] = _rq.x; pm[6] = _rq.y; pm[10] = _rq.z + 1.0 - 0.003; pm[14] = _rq.w;
+  // مصفوفة الإسقاط للـuv
+  REFL_UNI.uReflMatrix.value.set(0.5,0,0,0.5, 0,0.5,0,0.5, 0,0,0.5,0.5, 0,0,0,1);
+  REFL_UNI.uReflMatrix.value.multiply(MIRROR.projectionMatrix);
+  REFL_UNI.uReflMatrix.value.multiply(MIRROR.matrixWorldInverse);
+  // إخفاء الأسفلت وظلال العربيات وقت الانعكاس
+  const hidden=[];
+  if(ROAD_MESH.visible){ ROAD_MESH.visible=false; hidden.push(ROAD_MESH); }
+  for(const k of karts){
+    const sh=k.mesh.userData && k.mesh.userData.shadow;
+    if(sh && sh.visible){ sh.visible=false; hidden.push(sh); }
+  }
+  const prevTarget = renderer.getRenderTarget();
+  renderer.setRenderTarget(REFL_RT);
+  renderer.clear();
+  renderer.render(scene, MIRROR);
+  renderer.setRenderTarget(prevTarget);
+  for(const o of hidden) o.visible=true;
+}
+
 /* الأسفلت — PBR مبلل + normal map من الضجيج */
 let ROAD_MAT=null, ROAD_MESH=null;
 {
@@ -882,8 +978,28 @@ let ROAD_MAT=null, ROAD_MESH=null;
   const g=ribbon(-HW,HW,0.02,null,9,1.0);
   const m=new THREE.MeshStandardMaterial({
     map:t, normalMap:n, normalScale:new THREE.Vector2(1.15,1.15),
-    roughness:0.55, metalness:0.08, color:0x767d88, envMapIntensity:1.25
+    roughness:0.55, metalness:0.06, color:0xb2b8c2, envMapIntensity:0.95
   });
+  m.onBeforeCompile = (sh)=>{
+    sh.uniforms.tReflect = REFL_UNI.tReflect;
+    sh.uniforms.uPuddle = REFL_UNI.uPuddle;
+    sh.uniforms.uReflMatrix = REFL_UNI.uReflMatrix;
+    sh.uniforms.uReflStrength = REFL_UNI.uReflStrength;
+    sh.uniforms.uCamPos = REFL_UNI.uCamPos;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform mat4 uReflMatrix;\nvarying vec4 vReflCoord;\nvarying vec3 vWPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos=(modelMatrix*vec4(position,1.0)).xyz;\nvReflCoord=uReflMatrix*vec4(vWPos,1.0);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tReflect;\nuniform sampler2D uPuddle;\nuniform float uReflStrength;\nuniform vec3 uCamPos;\nvarying vec4 vReflCoord;\nvarying vec3 vWPos;')
+      .replace('#include <normal_fragment_maps>', `#ifdef USE_NORMALMAP_TANGENTSPACE
+        vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
+        mapN.xy *= normalScale * (1.0 - smoothstep(50.0, 210.0, length(vWPos - uCamPos)));
+        normal = normalize( tbn * mapN );
+      #else
+        #include <normal_fragment_maps>
+      #endif`)
+      .replace('#include <opaque_fragment>', REFL_GLSL + '\n#include <opaque_fragment>');
+  };
   const mesh=new THREE.Mesh(g,m); world.add(mesh);
   ROAD_MAT=m; ROAD_MESH=mesh;
 }
@@ -1005,14 +1121,14 @@ function flushProps(){
 function waterMat(){
   return new THREE.ShaderMaterial({
     side:THREE.DoubleSide,
-    uniforms:{uT:{value:0}, uFog:{value:NIGHT.back.clone()}},
+    uniforms:{uT:{value:0}, uFog:{value:NIGHT.back.clone().multiplyScalar(0.75)}},
     vertexShader:`varying vec2 vUv; varying float vD;
       void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.); vD=-mv.z;
         gl_Position=projectionMatrix*mv; }`,
     fragmentShader:`varying vec2 vUv; varying float vD; uniform float uT; uniform vec3 uFog;
       void main(){
         float w = sin(vUv.x*2.1+uT*0.9)*0.5 + sin(vUv.y*2.7-uT*0.7)*0.5 + sin((vUv.x+vUv.y)*1.4+uT*0.5)*0.4;
-        vec3 deep=vec3(.008,.055,.105), shal=vec3(.03,.14,.20);
+        vec3 deep=vec3(.004,.026,.050), shal=vec3(.012,.062,.095);
         vec3 c=mix(deep,shal, clamp(w*.34+.55,0.,1.));
         float spark = smoothstep(.80,1., sin(vUv.x*7.0+uT*2.0)*sin(vUv.y*6.0-uT*1.6));
         c += spark*vec3(.55,.7,.75)*.45;
@@ -1432,6 +1548,117 @@ else if(TRACK==='cairo') buildCairoTrack();
 else buildGizaTrack();
 flushProps();
 
+
+/* =========================================================
+   مطر الإسكندرية: 2600 قطرة على كرت الشاشة + حلقات مية
+   ========================================================= */
+const RAIN_ON = (TRACK==='alex');
+let RAIN=null, RIPPLE=null;
+const RIPPLE_TEX = (()=>{
+  const S=64, c=cnv(S,S), x=c.getContext('2d');
+  x.strokeStyle='rgba(255,255,255,.9)'; x.lineWidth=4;
+  x.beginPath(); x.arc(S/2,S/2,S*0.40,0,7); x.stroke();
+  x.strokeStyle='rgba(255,255,255,.35)'; x.lineWidth=2;
+  x.beginPath(); x.arc(S/2,S/2,S*0.28,0,7); x.stroke();
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+})();
+function buildRain(){
+  const COUNT=2600;
+  const quad=new THREE.PlaneGeometry(0.028,0.52);
+  const geo=new THREE.InstancedBufferGeometry();
+  geo.index=quad.index;
+  geo.setAttribute('position', quad.attributes.position);
+  geo.setAttribute('uv', quad.attributes.uv);
+  const off=new Float32Array(COUNT*3), spd=new Float32Array(COUNT);
+  for(let i=0;i<COUNT;i++){
+    off[i*3]=(Math.random()-0.5)*80;
+    off[i*3+1]=Math.random()*30;
+    off[i*3+2]=(Math.random()-0.5)*80;
+    spd[i]=15+Math.random()*11;
+  }
+  geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(off,3));
+  geo.setAttribute('aSpd', new THREE.InstancedBufferAttribute(spd,1));
+  geo.instanceCount=COUNT;
+  const mat=new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    uniforms:{ uTime:{value:0}, uCam:{value:new THREE.Vector3()},
+               uCol:{value:new THREE.Color(0xcfe0f5)}, uOp:{value:0.32} },
+    vertexShader:`
+      attribute vec3 aOff; attribute float aSpd;
+      uniform float uTime; uniform vec3 uCam;
+      varying float vFade; varying vec2 vUv;
+      void main(){
+        vUv=uv;
+        vec3 base=aOff;
+        base.x = uCam.x + mod(base.x - uCam.x + 40.0, 80.0) - 40.0;
+        base.z = uCam.z + mod(base.z - uCam.z + 40.0, 80.0) - 40.0;
+        float fall = mod(base.y - uTime*aSpd, 30.0);
+        vec3 wp = vec3(base.x, uCam.y + 16.0 - fall, base.z);
+        float d = length(wp - uCam);
+        vFade = smoothstep(3.0, 7.0, d) * (1.0 - smoothstep(45.0, 78.0, d));
+        vec4 mv = viewMatrix * vec4(wp, 1.0);
+        mv.x += position.x + position.y*0.10;
+        mv.y += position.y;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader:`
+      varying float vFade; varying vec2 vUv; uniform vec3 uCol; uniform float uOp;
+      void main(){
+        if(vFade <= 0.002) discard;
+        float a = uOp * vFade * (0.30 + 0.70*uv.y);
+        gl_FragColor = vec4(uCol, a);
+      }`
+  });
+  RAIN=new THREE.Mesh(geo, mat);
+  RAIN.frustumCulled=false; RAIN.renderOrder=6;
+  scene.add(RAIN);
+  // حلقات المية على الطريق
+  const RC=30;
+  const rg=new THREE.PlaneGeometry(1,1);
+  const rgeo=new THREE.InstancedBufferGeometry();
+  rgeo.index=rg.index;
+  rgeo.setAttribute('position', rg.attributes.position);
+  rgeo.setAttribute('uv', rg.attributes.uv);
+  const roff=new Float32Array(RC*3), rseed=new Float32Array(RC);
+  for(let i=0;i<RC;i++){
+    roff[i*3]=(Math.random()-0.5)*34;
+    roff[i*3+1]=0;
+    roff[i*3+2]=(Math.random()-0.5)*34;
+    rseed[i]=Math.random();
+  }
+  rgeo.setAttribute('aOff', new THREE.InstancedBufferAttribute(roff,3));
+  rgeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(rseed,1));
+  rgeo.instanceCount=RC;
+  const rmat=new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    uniforms:{ uTime:{value:0}, uCam:{value:new THREE.Vector3()}, uGround:{value:0}, uTex:{value:RIPPLE_TEX} },
+    vertexShader:`
+      attribute vec3 aOff; attribute float aSeed;
+      uniform float uTime; uniform vec3 uCam; uniform float uGround;
+      varying vec2 vUv; varying float vA;
+      void main(){
+        vUv=uv;
+        vec3 base=aOff;
+        base.x = uCam.x + mod(base.x - uCam.x + 17.0, 34.0) - 17.0;
+        base.z = uCam.z + mod(base.z - uCam.z + 17.0, 34.0) - 17.0;
+        float ph = fract(uTime*0.85 + aSeed);
+        float s = 0.18 + ph*0.75;
+        vA = (1.0-ph) * smoothstep(0.0,0.15,ph);
+        vec3 wp = vec3(base.x + position.x*s, uGround + 0.035, base.z + position.y*s);
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp,1.0);
+      }`,
+    fragmentShader:`
+      varying vec2 vUv; varying float vA; uniform sampler2D uTex;
+      void main(){
+        vec4 t = texture2D(uTex, vUv);
+        gl_FragColor = vec4(vec3(0.75,0.85,0.95), t.a * vA * 0.22);
+      }`
+  });
+  RIPPLE=new THREE.Mesh(rgeo, rmat);
+  RIPPLE.frustumCulled=false; RIPPLE.renderOrder=4;
+  scene.add(RIPPLE);
+}
+
 /* =========================================================
    مدينة بالليل: لوحات نيون + حبال لمبات + مخاريط ضوء + ضباب
    ========================================================= */
@@ -1590,6 +1817,8 @@ function updateNight(t, dt){
 }
 
 buildNightCity();
+initReflection();
+if(RAIN_ON) buildRain();
 
 /* بلاطات البوست */
 const PADS=[];
@@ -1770,17 +1999,26 @@ function loftBody(stations, K){
   return g;
 }
 const CAR_BODY = loftBody([
-  {z:-1.98, w:0.60, yb:0.34, yt:0.60, n:2.2},
-  {z:-1.80, w:0.80, yb:0.28, yt:0.72, n:2.5},
-  {z:-1.42, w:0.90, yb:0.24, yt:0.80, n:2.8},
-  {z:-1.02, w:0.88, yb:0.24, yt:0.64, n:3.0},
-  {z:-0.50, w:0.80, yb:0.24, yt:0.56, n:2.9},
-  {z: 0.10, w:0.82, yb:0.24, yt:0.58, n:2.9},
-  {z: 0.70, w:0.84, yb:0.24, yt:0.64, n:2.8},
-  {z: 1.28, w:0.76, yb:0.26, yt:0.56, n:2.6},
-  {z: 1.72, w:0.60, yb:0.28, yt:0.46, n:2.4},
-  {z: 1.98, w:0.40, yb:0.32, yt:0.38, n:2.2},
+  {z:-2.00, w:0.62, yb:0.32, yt:0.64, n:2.2},
+  {z:-1.78, w:0.90, yb:0.26, yt:0.78, n:2.5},
+  {z:-1.32, w:0.99, yb:0.22, yt:0.82, n:2.7},
+  {z:-0.92, w:0.93, yb:0.22, yt:0.74, n:3.0},
+  {z:-0.30, w:0.89, yb:0.22, yt:0.70, n:3.0},
+  {z: 0.30, w:0.89, yb:0.22, yt:0.68, n:3.0},
+  {z: 0.78, w:0.95, yb:0.22, yt:0.64, n:2.8},
+  {z: 1.24, w:0.95, yb:0.24, yt:0.56, n:2.6},
+  {z: 1.68, w:0.78, yb:0.26, yt:0.48, n:2.4},
+  {z: 2.00, w:0.50, yb:0.30, yt:0.40, n:2.2},
 ], 22);
+/* قمرة مقفولة: زجاج واحد شفاف فوق الكابينة */
+const CAR_GLASS = loftBody([
+  {z:-1.08, w:0.64, yb:0.62, yt:0.80, n:2.4},
+  {z:-0.80, w:0.70, yb:0.62, yt:1.00, n:2.6},
+  {z:-0.38, w:0.71, yb:0.62, yt:1.08, n:2.8},
+  {z: 0.04, w:0.67, yb:0.60, yt:1.04, n:2.8},
+  {z: 0.44, w:0.58, yb:0.58, yt:0.86, n:2.6},
+  {z: 0.76, w:0.50, yb:0.56, yt:0.68, n:2.4},
+], 20);
 
 function tireGeo(r,w){
   const pts=[], seg=7;
@@ -1836,12 +2074,12 @@ GEO.rimR = rimGeo(0.345,0.30);
 /* ---- خامات العربية: PBR + clearcoat ---- */
 const KART_PAINT = new THREE.MeshPhysicalMaterial({vertexColors:true, roughness:0.38, metalness:0.35,
   clearcoat:1.0, clearcoatRoughness:0.07, envMapIntensity:1.0});
-const KART_GLASS = new THREE.MeshStandardMaterial({color:0x8fc4e8, roughness:0.04, metalness:0.0,
-  transparent:true, opacity:0.40, envMapIntensity:2.6, side:THREE.DoubleSide});
+const KART_GLASS = new THREE.MeshStandardMaterial({color:0x9fcbe8, roughness:0.04, metalness:0.0,
+  transparent:true, opacity:0.26, envMapIntensity:1.9, side:THREE.DoubleSide, depthWrite:false});
 const KART_DARK  = new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.55, metalness:0.25, envMapIntensity:0.9});
 const KART_TIRE  = new THREE.MeshStandardMaterial({color:0x15161b, roughness:0.9, metalness:0.02, envMapIntensity:0.45});
 const KART_RIM   = new THREE.MeshStandardMaterial({color:0xa8aeb8, roughness:0.34, metalness:0.85, envMapIntensity:1.2});
-const KART_HEAD  = new THREE.MeshStandardMaterial({color:0xfff6dd, emissive:0xfff0c4, emissiveIntensity:1.35, roughness:0.18});
+const KART_HEAD  = new THREE.MeshStandardMaterial({color:0xfff3d6, emissive:0xffe9b8, emissiveIntensity:0.85, roughness:0.12, metalness:0.1});
 const KART_TAIL  = new THREE.MeshStandardMaterial({color:0xff2a18, emissive:0xff2a14, emissiveIntensity:1.15, roughness:0.30});
 const KART_FLAME_C = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.95,
   blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide});
@@ -2021,7 +2259,7 @@ function makeKart(ch){
   g.add(bodyMesh);
   /* ---- الزجاج ---- */
   g.add(new THREE.Mesh(mergeParts([
-    {geo:GEO.wind, color:0xffffff, pos:[0,0.84,0.34], rot:[-0.70,0,0]},
+    {geo:CAR_GLASS, color:0xffffff},
   ]), KART_GLASS));
   /* ---- أجزاء داكنة ---- */
   g.add(new THREE.Mesh(mergeParts([
@@ -2068,7 +2306,7 @@ function makeKart(ch){
   flame.visible=false; g.add(flame);
   /* ---- السواق ---- */
   const drv=makeDriver(ch);
-  drv.position.set(0,-0.30,-0.06);
+  drv.position.set(0,-0.54,-0.10);
   g.add(drv);
   /* ---- الظل ---- */
   const shadow=new THREE.Mesh(GEO.blob, KART_SHADOW);
@@ -2511,6 +2749,12 @@ function stepKart(k, dt){
   if(k.surf===2 && k.vF>6 && Math.random()<0.6){
     emit(dust,1.4,k.x - fx*1.2 + (Math.random()-.5),k.y+.1,k.z - fz*1.2 + (Math.random()-.5),1.2,1.4,.8);
   }
+  if(RAIN_ON && k.vF>5 && Math.random()<0.7){
+    const rxx=-Math.cos(k.head), rzz=Math.sin(k.head);
+    for(const sgn of [-1,1]){
+      emit(dust,1.0,k.x - fx*1.0 + rxx*0.62*sgn, k.y+0.12, k.z - fz*1.0 + rzz*0.62*sgn, 0.9, 1.6, .35);
+    }
+  }
   if(k.drift && k.vF>10 && Math.random()<0.95){
     const lv = k.driftT>=1.45?3 : k.driftT>=0.85?2 : k.driftT>=0.35?1 : 0;
     const set = lv>=3?sparkHot:spark;
@@ -2623,6 +2867,20 @@ function updateWorld(t, dt){
   for(const w of WATERS) w.uniforms.uT.value=t;
   if(BALLOON){ BALLOON.position.y=58+Math.sin(t*0.5)*3; BALLOON.rotation.y=t*0.12; }
   updateNight(t, dt);
+  if(RAIN){
+    RAIN.material.uniforms.uTime.value=t;
+    RAIN.material.uniforms.uCam.value.copy(camera.position);
+    RIPPLE.material.uniforms.uTime.value=t;
+    RIPPLE.material.uniforms.uCam.value.copy(camera.position);
+    RIPPLE.material.uniforms.uGround.value=(playerKart?playerKart.y:0);
+  }
+  // أداء: لو الفريمات وقعت، انعكاس كل فريمين
+  if(typeof REFL_EVERY!=='undefined'){
+    if(window.__fps && window.__fps>0){
+      if(window.__fps<30 && REFL_EVERY===1) REFL_EVERY=2;
+      else if(window.__fps<22 && REFL_EVERY===2) REFL_EVERY=3;
+    }
+  }
 }
 
 /* =========================================================
@@ -3355,7 +3613,7 @@ var COMPOSER=null, BLOOM=null;
   COMPOSER = new EffectComposer(renderer);
   COMPOSER.addPass(new RenderPass(scene, camera));
   BLOOM = new UnrealBloomPass(new THREE.Vector2(window.innerWidth*0.5, window.innerHeight*0.5),
-     Q().high?0.42:0.34, 0.55, 1.45);
+     Q().high?0.30:0.24, 0.60, 1.75);
   COMPOSER.addPass(BLOOM);
   COMPOSER.addPass(new OutputPass());
   COMPOSER.setSize(window.innerWidth, window.innerHeight);
