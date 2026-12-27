@@ -1605,7 +1605,7 @@ function buildRain(){
       varying float vFade; varying vec2 vUv; uniform vec3 uCol; uniform float uOp;
       void main(){
         if(vFade <= 0.002) discard;
-        float a = uOp * vFade * (0.30 + 0.70*uv.y);
+        float a = uOp * vFade * (0.30 + 0.70*vUv.y);
         gl_FragColor = vec4(uCol, a);
       }`
   });
