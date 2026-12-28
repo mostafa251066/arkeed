@@ -1507,9 +1507,9 @@ function buildGizaTrack(){
     const cap=new THREE.Mesh(new THREE.ConeGeometry(h*0.135,h*0.15,4),MAT.gold);
     cap.position.set(c.x,c.y+h-h*0.075,c.z); cap.rotation.y=Math.PI/4+c.ry; g.add(cap);
   }
-  pyramid(.075,76,1,58);
-  pyramid(.145,108,1,80,pyrM2);
-  pyramid(.205,68,1,40,pyrM2);
+  pyramid(.075,245,1,92);
+  pyramid(.145,305,1,120,pyrM2);
+  pyramid(.205,215,1,62,pyrM2);
   // أبو الهول
   { const c=at(.30,32,-1); const sp=new THREE.Group();
     sp.add(box(13,4.2,5.0,MAT.sand,0,2.1,0));
@@ -1578,7 +1578,7 @@ function buildRoadPyramid(g){
   const i=fIdx(best);
   const pt=P[i], nr=NR[i], tg=TG[i];
   const ry=Math.atan2(tg.x,tg.z);
-  const B=44, H=68, OFF=WALL+B+18;
+  const B=70, H=112, OFF=WALL+B+150;   // بعيد ورا العمارة مش على الطريق
   const stone=new THREE.MeshStandardMaterial({color:0xd7bd93, roughness:.94, side:THREE.DoubleSide,
     normalMap:TX.wallN, normalScale:new THREE.Vector2(.55,.55)});
   const L=Math.hypot(B,H);
@@ -2728,9 +2728,8 @@ const GEO = {
   plate:    new RoundedBoxGeometry(0.44,0.17,0.03,1,0.01),
   pipe:     new THREE.CylinderGeometry(0.062,0.072,0.20,10),
   wind:     new THREE.PlaneGeometry(0.90,0.34,3,1),
-  flameC:   new THREE.ConeGeometry(0.075,0.78,10),
-  flameM:   new THREE.ConeGeometry(0.135,1.35,10),
-  flameO:   new THREE.ConeGeometry(0.205,1.95,10),
+  jetCore:  new THREE.ConeGeometry(0.040,1.0,10,1,true).rotateX(-Math.PI/2),
+  jetOut:   new THREE.ConeGeometry(0.072,1.0,10,1,true).rotateX(-Math.PI/2),
   blob:     new THREE.PlaneGeometry(2.7,4.5),
   well:     new THREE.CircleGeometry(0.30, 18),
   lineW:    new THREE.BoxGeometry(1.45, 0.014, 0.022),
@@ -2775,12 +2774,26 @@ const KART_DISC  = new THREE.MeshStandardMaterial({color:0x767d88, roughness:0.5
 const KART_CAL   = new THREE.MeshStandardMaterial({color:0xd62828, roughness:0.45, metalness:0.25, envMapIntensity:1.0});
 const KART_HEAD  = new THREE.MeshStandardMaterial({color:0xfff6e2, emissive:0xffeecb, emissiveIntensity:1.9, roughness:0.10, metalness:0.1});
 const KART_TAIL  = new THREE.MeshStandardMaterial({color:0xff2a18, emissive:0xff2a14, emissiveIntensity:1.15, roughness:0.30});
-const KART_FLAME_C = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.95,
-  blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide});
-const KART_FLAME_M = new THREE.MeshBasicMaterial({color:0x7fe6ff, transparent:true, opacity:0.5,
-  blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide});
-const KART_FLAME_O = new THREE.MeshBasicMaterial({color:0x3f7bff, transparent:true, opacity:0.30,
-  blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide});
+/* جيت النيترو: قلب ساخن + هالة زرقا بتخفت مع الطول */
+function jetMat(core){
+  return new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
+    uniforms:{ uOp:{value:1.0}, uHot:{value:new THREE.Color(core?0xffffff:0xbfe4ff)},
+               uCool:{value:new THREE.Color(core?0x9fd8ff:0x2f6bff)}, uCore:{value:core?1:0} },
+    vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader:`
+      varying vec2 vUv; uniform float uOp, uCore; uniform vec3 uHot, uCool;
+      void main(){
+        float t=vUv.y;                       /* 0 عند الفوهة → 1 عند الطرف */
+        float a=pow(1.0-t, uCore>0.5?3.4:2.2)*uOp;
+        vec3 c=mix(uHot,uCool, smoothstep(0.0,0.85,t));
+        gl_FragColor=vec4(c, a*(uCore>0.5?0.95:0.55));
+      }`
+  });
+}
+const BOOST_LIGHT = new THREE.PointLight(0x9ec8ff, 0, 10, 2);
+BOOST_LIGHT.position.set(0,0.5,-2.8);
+scene.add(BOOST_LIGHT);
 
 /* ---- ظل ناعم تحت العربية + بقع الإطارات (shader، من غير shadow maps) ---- */
 const GEO_CAR_DROP = new THREE.SphereGeometry(0.026, 6, 4);
@@ -3066,19 +3079,21 @@ function makeKart(ch){
   /* ---- لهب النيترو: أبيض في النص وملوّن على الأطراف ---- */
   const flame=new THREE.Group();
   const flameParts=[];
+  const NOZ=-2.14;
   for(const sx of [-0.34,0.34]){
-    const o=new THREE.Mesh(GEO.flameO, KART_FLAME_O);
-    o.position.set(sx,0.40,-3.42); o.rotation.x=-Math.PI/2; flame.add(o); flameParts.push({m:o,k:1.0});
-    const md=new THREE.Mesh(GEO.flameM, KART_FLAME_M);
-    md.position.set(sx,0.40,-3.10); md.rotation.x=-Math.PI/2; flame.add(md); flameParts.push({m:md,k:0.78});
-    const c=new THREE.Mesh(GEO.flameC, KART_FLAME_C);
-    c.position.set(sx,0.40,-2.84); c.rotation.x=-Math.PI/2; flame.add(c); flameParts.push({m:c,k:0.60});
-    const gs=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW_TEX, color:0x9fe6ff, transparent:true,
-      blending:THREE.AdditiveBlending, depthWrite:false, opacity:.55}));
-    gs.scale.set(1.5,1.5,1); gs.position.set(sx,0.40,-2.52); flame.add(gs);
+    const c=new THREE.Mesh(GEO.jetCore, jetMat(true));
+    c.position.set(sx,0.385,NOZ-0.22); flame.add(c);
+    flameParts.push({m:c, L:0.44, core:1});
+    const o=new THREE.Mesh(GEO.jetOut, jetMat(false));
+    o.position.set(sx,0.385,NOZ-0.30); flame.add(o);
+    flameParts.push({m:o, L:0.60, core:0});
+    const gs=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW_TEX, color:0xbfe6ff, transparent:true,
+      blending:THREE.AdditiveBlending, depthWrite:false, opacity:.30}));
+    gs.scale.set(0.34,0.34,1); gs.position.set(sx,0.385,NOZ-0.03); flame.add(gs);
   }
   flame.visible=false; g.add(flame);
   g.userData.flameParts=flameParts;
+  g.userData.nozzle=NOZ;
   /* ---- قطرات مية على السطح العلوي (الإسكندرية) ---- */
   if(RAIN_ON){
     const DN = 34;
@@ -3553,20 +3568,24 @@ function stepKart(k, dt){
     const on=k.boost>0;
     u.flame.visible=on;
     if(on){
-      const big=k.boost>0.85?1.0:0.62;
-      u.flame.scale.set(1,1,big);
+      const spd=clamp(Math.abs(k.vF)/42,0,1);
+      const big=(0.55+0.75*spd)*(k.boost>0.85?1.0:0.78);
       const parts=u.flameParts||[];
       for(let i=0;i<parts.length;i++){
         const p=parts[i];
-        p.m.scale.set(0.88+Math.random()*0.26, (0.60+Math.random()*0.85)*p.k, 0.88+Math.random()*0.26);
+        const len=p.L*(0.75+0.55*big)*(0.85+Math.random()*0.30);
+        p.m.scale.set(1,1,len);
+        p.m.position.z=(u.nozzle||-2.14)-len*0.5;
+        p.m.material.uniforms.uOp.value=(p.core?0.85:0.50)*(0.75+0.35*big)*(0.9+Math.random()*0.2);
       }
-      KART_FLAME_C.opacity=0.78+Math.random()*0.22;
-      KART_FLAME_M.opacity=0.40+Math.random()*0.32;
-      KART_FLAME_O.opacity=0.18+Math.random()*0.22;
+      if(k.isPlayer){
+        BOOST_LIGHT.position.set(k.x-Math.sin(k.head)*2.5, k.y+0.42, k.z-Math.cos(k.head)*2.5);
+        BOOST_LIGHT.intensity=2.6*(0.6+0.4*big);
+      }
       if(Math.random()<0.9){
         const rX=-Math.cos(k.head), rZ=Math.sin(k.head);
         for(const sg of [-1,1]){
-          emit(sparkHot, 2.0, k.x-fx*(2.9+Math.random()*0.7)+rX*0.34*sg, k.y+0.42, k.z-fz*(2.9+Math.random()*0.7)+rZ*0.34*sg, 1.3, 0.30, 0.28);
+          if(0)emit(sparkHot, 2.0, k.x-fx*(2.9+Math.random()*0.7)+rX*0.34*sg, k.y+0.42, k.z-fz*(2.9+Math.random()*0.7)+rZ*0.34*sg, 1.3, 0.30, 0.28);
         }
       }
     }
