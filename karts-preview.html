@@ -358,7 +358,7 @@ const CHARS = [
 CHARS.forEach((c,i)=>{
   c.i = i;
   c.asp = [1.413, 0.693, 1.373, 1.12, 1.32, 1.113, 1.613, 0.687, 0.933, 1.22][i];
-  c.vmax  = 25.0 + c.s*0.95;                 // 28.8 .. 33.6
+  c.vmax  = 26.2 + c.s*1.00;                 // 30.2 .. 35.2 (أسرع شوية بس)
   c.accel = 7.6 + c.a*1.18;                  // 11.1 .. 19.4
   c.steer = 1.52 + c.h*0.115;                // 1.98 .. 2.67
   c.grip  = 7.4 + c.h*0.78;                  // 10.5 .. 15.2
@@ -2459,15 +2459,27 @@ const RAMPS=[];
     const halfW=HW-2.4;
     RAMPS.push({i0, len, h:df.h, halfW});
     const pos=[],col=[],idx=[];
-    const cA=new THREE.Color(0x3a3f47), cB=new THREE.Color(0x2a2e35);
-    for(let s=0;s<len;s++){
-      const i=(i0+s)%N, i2=(i0+s+1)%N;
-      const h0=df.h*Math.min(1, s/len), h1=df.h*Math.min(1, (s+1)/len);
-      const c=(s%2)?cA:cB;
-      const base=pos.length/3;
-      for(const o of [-halfW,halfW]){ pos.push(P[i].x+NR[i].x*o, P[i].y+0.03+h0, P[i].z+NR[i].z*o); col.push(c.r,c.g,c.b); }
-      for(const o of [-halfW,halfW]){ pos.push(P[i2].x+NR[i2].x*o, P[i2].y+0.03+h1, P[i2].z+NR[i2].z*o); col.push(c.r,c.g,c.b); }
-      idx.push(base,base+1,base+2, base+1,base+3,base+2);
+    const cAs=new THREE.Color(0x33383f);
+    const K=Math.max(14, len*5);                       // شرائح ناعمة على طول المطلع
+    const atR=(u)=>{
+      const sc=Math.min(len-1e-6, Math.max(0,u));
+      const si=Math.floor(sc), f=sc-si;
+      const i=(i0+si)%N, i2=(i0+si+1)%N;
+      return [P[i].x+(P[i2].x-P[i].x)*f, P[i].y+(P[i2].y-P[i].y)*f, P[i].z+(P[i2].z-P[i].z)*f,
+              NR[i].x+(NR[i2].x-NR[i].x)*f, NR[i].z+(NR[i2].z-NR[i].z)*f];
+    };
+    for(let s=0;s<=K;s++){
+      const u=s/K*len, a=atR(u);
+      const sm=(s/K)*(s/K)*(3-2*(s/K));
+      const hh=df.h*sm;
+      for(const o of [-halfW,halfW]){
+        pos.push(a[0]+a[3]*o, a[1]+0.03+hh, a[2]+a[4]*o);
+        col.push(cAs.r,cAs.g,cAs.b);
+      }
+      if(s>0){
+        const b=(s-1)*2;
+        idx.push(b,b+1,b+2, b+1,b+3,b+2);
+      }
     }
     const g2=new THREE.BufferGeometry();
     g2.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
@@ -3456,15 +3468,25 @@ function stepKart(k, dt){
   const rx=-Math.cos(k.head), rz=Math.sin(k.head);
   k.x += (fx*k.vF + rx*k.vL)*dt;
   k.z += (fz*k.vF + rz*k.vL)*dt;
-  let gh=P[k.idx].y, onRamp=false, rampVy=0;
+  /* ارتفاع الأرضية: استيفاء مستمر جوه القطعة — مفيش خطوات */
+  const _i0=k.idx, _i1=(_i0+1)%N;
+  const _dx=P[_i1].x-P[_i0].x, _dz=P[_i1].z-P[_i0].z;
+  const _dl=Math.max(1e-4,_dx*_dx+_dz*_dz);
+  let _tt=((k.x-P[_i0].x)*_dx+(k.z-P[_i0].z)*_dz)/_dl;
+  _tt=_tt<0?0:(_tt>1?1:_tt);
+  let gh=P[_i0].y+(P[_i1].y-P[_i0].y)*_tt;
+  let onRamp=false, rampVy=0, _slope=(P[_i1].y-P[_i0].y)/SEGL;
   for(let ri=0;ri<RAMPS.length;ri++){
     const r=RAMPS[ri];
-    const dd=(k.idx-r.i0+N)%N;
-    if(dd<=r.len && Math.abs(k.lat)<=r.halfW){
-      const f2=Math.min(1, dd/r.len);
-      gh=P[k.idx].y + r.h*f2;
+    let dd=((_i0-r.i0+N)%N)+_tt;
+    if(dd>r.len+1) dd-=N;
+    if(dd>=-0.999 && dd<=r.len && Math.abs(k.lat)<=r.halfW){
+      const u=Math.min(1,Math.max(0,dd/r.len));
+      const sm=u*u*(3-2*u);
+      gh+=r.h*sm;
+      _slope+=r.h*(6*u*(1-u))/(Math.max(0.001,r.len*SEGL));
       onRamp=true;
-      rampVy=k.vF*(r.h/Math.max(0.001,r.len*SEGL));
+      rampVy=k.vF*_slope;
     }
   }
   if(onRamp){
@@ -3553,7 +3575,9 @@ function stepKart(k, dt){
   if(k.ramM){ k.ramM.visible=k.ramT>0; if(k.ramT>0){ k.ramM.rotation.y-=dt*2.6; k.ramM.scale.setScalar(1+Math.sin(performance.now()*0.009)*0.06); } }
   const rollA = k.spinT>0 ? (1-k.spinT/Math.max(k.spinDur,0.001))*Math.PI*2 : 0;
   k.mesh.rotation.z = rollA - k.steer*0.05*clamp(spN,0,1) - k.vL*0.012;
-  k.mesh.rotation.x = clamp(k.vF*0.0006,0,0.03);
+  { const pt=-Math.atan(_slope);
+    k.pitch=(k.pitch===undefined?pt:k.pitch+(pt-k.pitch)*Math.min(1,9*dt));
+    k.mesh.rotation.x = k.pitch + clamp(k.vF*0.0006,0,0.03); }
 
   // غبار وإشراقات
   if(k.surf===2 && k.vF>6 && Math.random()<0.6){
@@ -3788,15 +3812,21 @@ function makeGiftBox(){
   return g;
 }
 function buildBoxes(){
-  const spots=[0.05,0.105,0.16,0.215,0.27,0.325,0.375,0.425,0.475,0.525,0.575,0.625,0.675,0.725,0.775,0.825,0.875,0.925,0.975];
+  const spots=[];
+  for(let f=0.022; f<0.995; f+=0.0305) spots.push(+f.toFixed(4));
   spots.forEach((f,k)=>{
     const i=fIdx(f);
-    const lat=((k%4)-1.5)*3.15;
-    const x=P[i].x+NR[i].x*lat, z=P[i].z+NR[i].z*lat;
-    const mesh=makeGiftBox();
-    mesh.position.set(x, P[i].y+1.05, z);
-    scene.add(mesh);
-    BOXES.push({x, z, y:P[i].y+1.05, i, mesh, active:true, respawn:0, spin:Math.random()*6.28});
+    const lats=[((k%5)-2)*2.25];
+    if(k%3===1){ lats.push(lats[0]-3.2, lats[0]+3.2); }        // مجموعات تلاتة
+    else if(k%3===2){ lats.push(lats[0]+2.4); }                 // اتنين ورا بعض
+    for(const lat of lats){
+      if(Math.abs(lat)>HW-3.0) continue;                        // مش على حد الطريق
+      const x=P[i].x+NR[i].x*lat, z=P[i].z+NR[i].z*lat;
+      const mesh=makeGiftBox();
+      mesh.position.set(x, P[i].y+1.05, z);
+      scene.add(mesh);
+      BOXES.push({x, z, y:P[i].y+1.05, i, mesh, active:true, respawn:0, spin:Math.random()*6.28});
+    }
   });
 }
 function giveItem(k, bx){
