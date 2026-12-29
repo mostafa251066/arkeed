@@ -3492,7 +3492,7 @@ function buildRace(charIdx){
    ========================================================= */
 function stepKart(k, dt){
   const p=k.ch;
-  const ctrl = k.isPlayer ? playerCtrl : aiCtrl(k);
+  const ctrl = k.netCtrl ? k.netCtrl : (k.isPlayer ? playerCtrl : aiCtrl(k));
   if(k.shieldT>0) k.shieldT=Math.max(0,k.shieldT-dt);
   if(k.slowT>0) k.slowT=Math.max(0,k.slowT-dt);
   if(k.ramT>0) k.ramT=Math.max(0,k.ramT-dt);
@@ -4761,7 +4761,7 @@ function loop(now){
       raceTime+=dt;
       acc+=dt;
       let steps=0;
-      while(acc>=FIXED && steps<5){ for(const k of karts) stepKart(k,FIXED); kartCollisions(); acc-=FIXED; steps++; }
+      while(acc>=FIXED && steps<5){ if(!(window.NET&&NET.on&&!NET.host)) for(const k of karts) stepKart(k,FIXED); kartCollisions(); acc-=FIXED; steps++; }
       if(steps>=5) acc=0;
       // الكمبيوتر بترمي هدايا
       for(const k of karts){
@@ -4776,6 +4776,7 @@ function loop(now){
       updateItems(dt, clock);
       engineUpdate(clamp(playerKart.vF/playerKart.ch.vmax,0,1.4), playerKart.boost>0, playerKart.drift);
     }
+    if(window.NET) NET.tick(dt);
     stepParticles(dt);
     updateCamera(dt);
     if(SKY_MESH) SKY_MESH.position.copy(camera.position);
@@ -4907,7 +4908,7 @@ function renderFrame(dt){
 }
 
 window.__g={get state(){return state}, cam:camera, scene, get renderer(){return renderer}, get bloom(){return BLOOM}, get composer(){return COMPOSER},
- get karts(){return karts}, get player(){return playerKart},
+ get karts(){return karts}, get player(){return playerKart}, set player(v){playerKart=v;},
   get fps(){return fpsV}, start:startRace, chars:CHARS, boxes:BOXES, shots,
   throw:dir=>throwItem(playerKart,dir), give:kind=>{ if(playerKart){ playerKart.item=kind; } },
   hit:(kind)=>hitKart(playerKart,kind||'bomb'),
@@ -4945,5 +4946,8 @@ window.__g.peak=function(ms){ return new Promise(function(res){ var mx=0,sum=0,n
   (function tick(){ if(analyser){ analyser.getFloatTimeDomainData(anaBuf); for(var i=0;i<anaBuf.length;i++){ var v=Math.abs(anaBuf[i]); if(v>mx)mx=v; sum+=anaBuf[i]*anaBuf[i]; n++; } }
     if(performance.now()-t0<(ms||1200)) requestAnimationFrame(tick); else res({peak:+mx.toFixed(4), rms:+Math.sqrt(sum/Math.max(1,n)).toFixed(4)}); })(); }); };
 </script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
+<script src="netkarts.js"></script>
 </body>
 </html>
