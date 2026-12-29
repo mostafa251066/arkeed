@@ -202,7 +202,10 @@ function putTile(p,idx,arm,cb){
   const target=new THREE.Vector3(c.x,Th/2,c.y);
   // for first tile when a,b given along +x; for arms, texture has "a" (touching half) at local -x, dir = local +x
   if(!S.chain.length||S.chain.length===1){}
-  tweenTo(src,target,Math.atan2(-dir.y,dir.x),420,()=>{SFX.place();squash.push({g:src,s:1,t0:performance.now()});wake();layoutHand();layoutAI();cb&&cb()});
+  let _done=false;
+  const _finish=()=>{ if(_done) return; _done=true; SFX.place(); squash.push({g:src,s:1,t0:performance.now()}); wake(); layoutHand(); layoutAI(); cb&&cb(); };
+  setTimeout(_finish, 950);
+  tweenTo(src,target,Math.atan2(-dir.y,dir.x),420,_finish);
   layoutHandAfterRemoval();
 }
 function layoutHandAfterRemoval(){layoutHand();layoutAI();wake()}
@@ -255,7 +258,7 @@ function finish(w,why){S.over=true;S.winner=w;S.busy=false;clearGhosts();updHud(
 const NET={on:false,host:false,seat:0};
 function syncOut(){ if(NET.on&&NET.host&&window.Rooms){ try{ Rooms.send({k:'st',s:snapFor(1)}); }catch(e){} } }
 function myPlay(idx,arm){
-  if(NET.on&&!NET.host){ S.busy=true; updHud(); try{Rooms.send({k:'play',idx:idx,arm:arm});}catch(e){} return; }
+  if(NET.on&&!NET.host){ S.busy=true; updHud(); try{Rooms.send({k:'play',idx:idx,arm:arm,t:S.hand[0][idx]});}catch(e){} return; }
   S.busy=true; clearGhosts(); updHud(); putTile(0,idx,arm,()=>{S.busy=false;nextTurn(1,true)});
 }
 function myDraw(){
@@ -270,6 +273,10 @@ function startOnlineHost(){
   NET.on=true; NET.host=true; NET.seat=0;
   $('mode').classList.remove('on'); $('net').classList.remove('on');
   start(); sayMsg('الغرفة بدأت — دورك'); syncOut();
+  if(window.__syncTimer) clearInterval(window.__syncTimer);
+  window.__syncTimer=setInterval(function(){
+    if(NET.on&&NET.host&&window.Rooms&&Rooms.status==='playing') syncOut();
+  },700);
 }
 function startOnlineGuest(){
   NET.on=true; NET.host=false; NET.seat=1;
@@ -286,13 +293,27 @@ function wireNet(){
     Rooms.create({name:(($('netName').value||'').trim()||'المضيف'),maxPlayers:2,
       onStatus:function(st,txt){ if(st==='lobby'){ $('netStatus').textContent='الغرفة جاهزة — ابعت الكود لصاحبك'; $('netCodeBox').style.display='block'; $('netCodeBig').textContent=Rooms.code; } else if(txt) $('netStatus').textContent=txt; },
       onError:function(m){ $('netStatus').textContent=m||'الغرفة مش راضية تفتح'; },
-      onPlayers:function(list){ if((list||[]).length>=2) $('netStart').style.display='block'; },
+      onPlayers:function(list){
+        if((list||[]).length>=2) $('netStart').style.display='block';
+        if(NET.on && NET.host && window.Rooms && Rooms.status==='playing'){
+          try{ Rooms.start({t0:Date.now()}); }catch(e){}
+          syncOut();
+        }
+      },
       onMessage:function(m){
         if(!m||!m.d) return;
         if(m.d.k==='play'){
           if(S.turn!==1||S.busy||S.over) return;
-          var idx=m.d.idx, arm=m.d.arm; if(idx<0||idx>=S.hand[1].length) return;
-          var t=S.hand[1][idx]; if(canPlay(t).indexOf(arm)<0) return;
+          var idx=m.d.idx, arm=m.d.arm, t=null;
+          if(m.d.t && m.d.t.length===2){
+            for(var q=0;q<S.hand[1].length;q++){
+              var tt=S.hand[1][q];
+              if((tt[0]===m.d.t[0]&&tt[1]===m.d.t[1])||(tt[0]===m.d.t[1]&&tt[1]===m.d.t[0])){ idx=q; t=tt; break; }
+            }
+          }
+          if(!t){ if(idx<0||idx>=S.hand[1].length) return; t=S.hand[1][idx]; }
+          var okEnds=canPlay(t); if(!okEnds.length) return;
+          if(okEnds.indexOf(arm)<0) arm=okEnds[0];
           S.busy=true; updHud(); putTile(1,idx,arm,function(){S.busy=false;nextTurn(0,true);syncOut();});
         } else if(m.d.k==='draw'){
           if(S.turn!==1||S.busy||S.over||anyPlay(1)||!S.yard.length) return;

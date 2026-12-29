@@ -536,6 +536,10 @@
     $("onlineCard").classList.add("hidden");
     start(names);
     $("netStatus").textContent="";
+    if(window.__syncTimer) clearInterval(window.__syncTimer);
+    window.__syncTimer=setInterval(function(){
+      if(NET.on&&NET.host&&window.Rooms&&Rooms.status==='playing') syncOut();
+    },700);
   }
   function wireRooms(){
     $("netCreate").addEventListener("click",function(){
@@ -543,7 +547,13 @@
       Rooms.create({name:(($("netName").value||"").trim()||"المضيف"),maxPlayers:4,
         onStatus:function(st,txt){ if(st==="lobby"){ netMsg("الغرفة جاهزة — ابعت الكود لصحابك"); $("netCodeShow").classList.remove("hidden"); $("netCodeBig").textContent=Rooms.code; } else if(txt) netMsg(txt, st==="failed"); },
         onError:function(m){ netMsg(m,true); },
-        onPlayers:function(list){ showPlayers(list); },
+        onPlayers:function(list){
+          showPlayers(list);
+          if(NET.on && NET.host && state.phase==='playing'){
+            try{ Rooms.start({t0:Date.now()}); }catch(e){}
+            syncOut();
+          }
+        },
         onMessage:function(m,role,pid){
           if(m && m.t==="g" && m.d && pid){
             var seat=seatOf(pid);
