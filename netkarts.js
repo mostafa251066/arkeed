@@ -3,12 +3,12 @@
    الهوست هو اللي بيحسب السباق، والضيوف بيبعتوا إدخال بس.
    ========================================================= */
 (function(){
-  var NET = {on:false, host:false, seat:0, players:[], lastSend:0, lastIn:0, snap:null, snapAt:0};
+  var NET = {on:false, host:false, seat:0, players:[], order:null, lastSend:0, lastIn:0,
+             snap:null, snapAt:0, myChar:0, inAt:[0,0,0,0]};
   window.NET = NET;
 
   function g(){ return window.__g; }
   function karts(){ try { return g().karts; } catch(e){ return []; } }
-  function player(){ try { return g().player; } catch(e){ return null; } }
 
   /* ---------------- واجهة ---------------- */
   var css = document.createElement('style');
@@ -28,6 +28,9 @@
   #nkStatus{opacity:.85;margin-top:6px;min-height:20px}
   #nkCode{font:800 26px "Baloo Bhaijaan 2",system-ui;letter-spacing:6px;color:#7fe3ff;text-align:center;margin:6px 0}
   #nkList{font-size:13px;opacity:.9;margin:4px 0}
+  #nkToasts{position:fixed;top:14px;right:14px;z-index:70;display:flex;flex-direction:column;gap:6px}
+  #nkToasts div{background:rgba(10,20,30,.92);border:1px solid #37627f;color:#dff;border-radius:10px;
+    padding:8px 12px;font:700 14px "Baloo Bhaijaan 2",system-ui}
   `;
   document.head.appendChild(css);
 
@@ -49,6 +52,13 @@
     '<div id="nkStatus"></div>';
   document.body.appendChild(panel);
 
+  var toastBox = document.createElement('div'); toastBox.id = 'nkToasts';
+  document.body.appendChild(toastBox);
+  function toast(t){
+    var d = document.createElement('div'); d.textContent = t; toastBox.appendChild(d);
+    setTimeout(function(){ d.remove(); }, 4000);
+  }
+
   function status(t){ var el = document.getElementById('nkStatus'); if(el) el.textContent = t || ''; }
   function showList(list){
     NET.players = list || [];
@@ -62,27 +72,55 @@
   btn.onclick = function(){ panel.classList.toggle('on'); };
 
   /* ---------------- بدء اللعب ---------------- */
-  function startLocal(isHost){
+  function myCharIndex(){
+    try {
+      var p = g().player;
+      if(p && p.ch && typeof p.ch.i === 'number') return p.ch.i;
+    } catch(e){}
+    return 0;
+  }
+
+  function beginHost(){
     var gk = g();
-    if(!gk) { status('اللعبة لسه بتحمّل'); return; }
-    // لو إحنا على شاشة البداية، ابدأ السباق
-    try { if(gk.state === 'select') gk.start(); } catch(e){}
-    NET.on = true; NET.host = isHost;
+    NET.myChar = myCharIndex();
+    // ترتيب الشبكة: المقعد ٠ هو الهوست، وبعده الضيوف، وبعدهم بقية الشخصيات
+    var order = [NET.myChar];
+    var all = (gk.chars||[]).map(function(c){ return c.i; });
+    var pool = all.filter(function(i){ return i !== NET.myChar; });
+    var n = Math.min(4, Math.max(2, NET.players.length));
+    for(var i=1;i<n;i++) order.push(pool.splice(0,1)[0]);
+    while(order.length < 8) order.push(pool.splice(0,1)[0]);
+    NET.order = order;
+    NET.seat = 0;
+    NET.on = true; NET.host = true;
+
+    gk.startNet(NET.myChar, order);     // نفس الشبكة بالظبط عند الطرفين
+    gk.skipCount && gk.skipCount();
     var ks = karts();
-    if(isHost){
-      NET.seat = 0;
-      for(var i=1;i<ks.length && i<NET.players.length;i++){
-        ks[i].netCtrl = {steer:0, throttle:1, brake:0, nitro:false};
-        ks[i].aiThrowT = 999;
-      }
-    } else {
-      NET.seat = Math.max(0, Math.min(ks.length-1, NET.seat));
-      try { gk.player = ks[NET.seat]; } catch(e){}
-      for(var j=0;j<ks.length;j++) ks[j].aiThrowT = 999;
+    for(var j=1;j<n;j++){
+      if(!ks[j]) continue;
+      ks[j].netCtrl = {steer:0, throttle:1, brake:0, nitro:false};
+      ks[j].aiThrowT = 999;
+      NET.inAt[j] = performance.now();     // نبدأ العد من دلوقتي عشان الانقطاع يبان
     }
-    panel.classList.remove('on');
-    status('');
-    btn.textContent = '🌐 ' + (isHost ? 'مضيف' : 'ضيف') + ' • ' + (window.Rooms && Rooms.code || '');
+    return {order: order, n: n};
+  }
+
+  function beginGuest(payload){
+    var gk = g();
+    var list = (window.Rooms && Rooms.players) || [];
+    var myId = window.Rooms && window.Rooms.myId;
+    var seat = 1;
+    for(var i=0;i<list.length;i++){ if(list[i].id === myId){ seat = i; break; } }
+    NET.seat = Math.max(0, Math.min(7, seat));
+    NET.order = payload && payload.order || null;
+    var myChar = NET.order ? NET.order[NET.seat] : myCharIndex();
+    NET.myChar = myChar;
+    NET.on = true; NET.host = false;
+    if(NET.order) gk.startNet(myChar, NET.order);
+    gk.skipCount && gk.skipCount();
+    var ks = karts();
+    for(var j=0;j<ks.length;j++) ks[j].aiThrowT = 999;
   }
 
   function seatOf(peerId){
@@ -105,16 +143,7 @@
         } else if(txt) status(txt);
       },
       onError: function(m){ status(m || 'الغرفة مش راضية تفتح'); },
-      onPlayers: function(list){
-        showList(list);
-        if(NET.on && NET.host){
-          var ks = karts();
-          for(var i=1;i<ks.length && i<(list||[]).length;i++){
-            if(!ks[i].netCtrl) ks[i].netCtrl = {steer:0, throttle:1, brake:0, nitro:false};
-            ks[i].aiThrowT = 999;
-          }
-        }
-      },
+      onPlayers: function(list){ showList(list); },
       onMessage: function(m, role, pid){
         if(!m || !m.d) return;
         if(m.d.k === 'in'){
@@ -123,6 +152,7 @@
           var k = karts()[seat];
           if(!k) return;
           if(!k.netCtrl) k.netCtrl = {steer:0, throttle:1, brake:0, nitro:false};
+          NET.inAt[seat] = performance.now();
           k.netCtrl.steer = Math.max(-1, Math.min(1, +m.d.s || 0));
           k.netCtrl.throttle = Math.max(0, Math.min(1, m.d.th == null ? 1 : +m.d.th));
           k.netCtrl.brake = Math.max(0, Math.min(1, +m.d.b || 0));
@@ -130,6 +160,18 @@
         }
       }
     });
+    // لما حد يمشي: عربيته ترجع كمبيوتر والسباق يكمل
+    var origOnPlayers = Rooms.onPlayers;
+    Rooms.onPlayers = function(list){
+      if(origOnPlayers) origOnPlayers(list);
+      if(!NET.on || !NET.host) return;
+      var ks = karts();
+      for(var i=1;i<4;i++){
+        if(!ks[i]) continue;
+        var alive = (list||[]).length > i;
+        if(!alive && ks[i].netCtrl){ ks[i].netCtrl = null; ks[i].aiThrowT = 0.8; toast('لاعب خرج — عربيته بقت كمبيوتر'); }
+      }
+    };
   };
 
   document.getElementById('nkJoin').onclick = function(){
@@ -146,26 +188,32 @@
       },
       onError: function(m){ status(m || 'الكود مش مظبوط'); },
       onPlayers: function(list){ showList(list); },
-      onStart: function(){
-        var list = (window.Rooms && Rooms.players) || [];
-        NET.seat = Math.max(0, seatOf(window.Rooms && Rooms.myId));
-        if(NET.seat < 0) NET.seat = 1;
-        startLocal(false);
+      onStart: function(d){
+        beginGuest(d || {});
         status('بدأنا');
+        toast('السباق بدأ');
       },
       onMessage: function(m){
         if(!m || !m.d) return;
-        if(m.d.k === 'snap'){ NET.snap = m.d.k2; NET.snapAt = performance.now(); }
+        if(m.d.k === 'snap'){ NET.snap = m.d.k2; NET.snapAt = performance.now();
+          if(m.d.st && window.__g && window.__g.state !== m.d.st && m.d.st !== 'select'){
+            try { window.__g.state = m.d.st; } catch(e){}
+          }
+        }
       },
-      onClosed: function(m){ status(m || 'الاتصال اتقطع'); }
+      onClosed: function(m){
+        NET.on = false; NET.snap = null;
+        status(m || 'الاتصال اتقطع');
+        toast('المضيف خرج — السباق وقف');
+      }
     });
   };
 
   document.getElementById('nkStart').onclick = function(){
     if(!window.Rooms) return;
-    try { Rooms.start({}); } catch(e){}
-    startLocal(true);
-    status('السباق بدأ');
+    var info = beginHost();
+    try { Rooms.start({order: info.order, seat: 0}); } catch(e){}
+    status('السباق بدأ — ' + info.n + ' لاعبين');
   };
 
   document.getElementById('nkLeave').onclick = function(){
@@ -177,8 +225,7 @@
   };
 
   /* ---------------- كل فريم ---------------- */
-  var SNAP_MS = 55;      // ~18/ث
-  var IN_MS   = 50;      // ~20/ث
+  var SNAP_MS = 55, IN_MS = 50;
   NET.tick = function(dt){
     if(!NET.on) return;
     var now = performance.now();
@@ -187,23 +234,34 @@
     if(NET.host){
       if(now - NET.lastSend < SNAP_MS) return;
       NET.lastSend = now;
+      for(var sIdx=1;sIdx<4;sIdx++){
+        var kk2 = ks[sIdx];
+        if(!kk2 || !kk2.netCtrl) continue;
+        if(NET.inAt[sIdx] && now - NET.inAt[sIdx] > 1500){
+          kk2.netCtrl = null; kk2.aiThrowT = 0.8; NET.inAt[sIdx] = 0;
+          toast('لاعب ' + (sIdx+1) + ' اتقطع — عربيته بقت كمبيوتر');
+        }
+      }
+      // الترتيب بيتحسب عند الهوست ويتقرا زي ما هو عند الضيوف
+      var orderIdx = ks.map(function(k,i){ return i; })
+        .sort(function(a,b){ return (ks[b].prog||0) - (ks[a].prog||0); });
+      var ranks = new Array(ks.length);
+      for(var q=0;q<orderIdx.length;q++) ranks[orderIdx[q]] = q+1;
       var arr = [];
       for(var i=0;i<ks.length;i++){
         var k = ks[i];
         arr.push([Math.round(k.x*100)/100, Math.round(k.y*100)/100, Math.round(k.z*100)/100,
-                  Math.round(k.head*1000)/1000, k.idx|0, k.lap|0]);
+                  Math.round(k.head*1000)/1000, k.idx|0, k.lap|0, Math.round((k.prog||0)*10)/10, ranks[i]]);
       }
-      try { Rooms.send({k:'snap', k2:arr}); } catch(e){}
+      try { Rooms.send({k:'snap', k2:arr, st:(window.__g?window.__g.state:'')}); } catch(e){}
       return;
     }
 
-    // ضيف: ابعت الإدخال
     if(now - NET.lastIn >= IN_MS && window.playerCtrl){
       NET.lastIn = now;
       try { Rooms.send({k:'in', s:playerCtrl.steer, th:playerCtrl.throttle, b:playerCtrl.brake, n:!!playerCtrl.nitro}); } catch(e){}
     }
 
-    // ضيف: حرّك العربيات على آخر snapshot
     if(!NET.snap) return;
     var t = Math.min(1, dt*14);
     for(var j=0;j<ks.length && j<NET.snap.length;j++){
@@ -214,6 +272,8 @@
       while(d < -Math.PI) d += Math.PI*2;
       kk.head += d*t;
       kk.idx = s[4]; kk.lap = s[5];
+      if(s.length > 6) kk.prog = s[6];
+      if(s.length > 7 && j === NET.seat) NET.myRank = s[7];      // الترتيب يتحسب بنفس أرقام الهوست
       kk.mesh.position.set(kk.x, kk.y, kk.z);
       kk.mesh.rotation.y = kk.head;
     }

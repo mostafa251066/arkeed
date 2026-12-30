@@ -3464,14 +3464,16 @@ function placeKart(k, i, lat){
   k.vF=0; k.vL=0; k.steer=0;
   k.mesh.position.set(k.x,k.y,k.z); k.mesh.rotation.y=k.head;
 }
-function buildRace(charIdx){
+function buildRace(charIdx, netOrder){
   // مسح القديم
   for(const k of karts){ scene.remove(k.mesh); }
   karts=[];
   const rivals = CHARS.map(c=>c.i).filter(i=>i!==charIdx);
   for(let i=rivals.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [rivals[i],rivals[j]]=[rivals[j],rivals[i]]; }
   // اللاعب بيبدأ آخر واحد في الشبكة، وبيكسب مراكزه في السباق
-  const gridOrder=[rivals[0],rivals[1],rivals[2],rivals[3],rivals[4],rivals[5],rivals[6],charIdx];
+  const gridOrder=(netOrder && netOrder.length===8)
+      ? netOrder.slice()
+      : [rivals[0],rivals[1],rivals[2],rivals[3],rivals[4],rivals[5],rivals[6],charIdx];
   gridOrder.forEach((ci,slot)=>{
     const k=makeKartState(CHARS[ci], ci===charIdx, slot);
     const back = 8 + slot*7;
@@ -4334,7 +4336,7 @@ function updateHUD(dt){
   if(!playerKart) return;
   const k=playerKart;
   $('lap').textContent=arNum(clamp(k.lap+1,1,3))+'/٣';
-  $('pos').textContent=arNum(rankOf(k))+'/'+arNum(karts.length);
+  $('pos').textContent=arNum((window.NET&&NET.myRank)?NET.myRank:rankOf(k))+'/'+arNum(karts.length);
   const lpEl=$('lpfill'); if(lpEl) lpEl.style.width=clamp((k.idx/N)*100,0,100)+'%';
   $('tm').textContent=fmtTime(raceTime);
   $('bl').textContent=isFinite(k.best)?fmtTime(k.best):'—';
@@ -4572,10 +4574,10 @@ function showSelect(){
   $('sel').classList.add('on'); $('hud').classList.remove('on'); $('res').classList.remove('on');
   for(const k of karts){ k.mesh.visible=false; if(k.mesh.userData.drv) k.mesh.userData.drv.visible=false; }
 }
-function startRace(charIdx){
+function startRace(charIdx, netOrder){
   selected=charIdx;
   $('sel').classList.remove('on'); $('res').classList.remove('on');
-  buildRace(charIdx);
+  buildRace(charIdx, netOrder);
   for(const k of karts){ k.mesh.visible=true; if(k.mesh.userData.drv) k.mesh.userData.drv.visible=true; }
   for(const bx of BOXES){ bx.active=true; bx.mesh.visible=true; bx.respawn=0; }
   for(const s of shots) scene.remove(s.mesh);
@@ -4907,7 +4909,8 @@ function renderFrame(dt){
   COMPOSER.render();
 }
 
-window.__g={get state(){return state}, cam:camera, scene, get renderer(){return renderer}, get bloom(){return BLOOM}, get composer(){return COMPOSER},
+window.__g={get state(){return state}, set state(v){state=v;}, get countT(){return countT;}, set countT(v){countT=v;},
+ startNet:(myChar, order)=>startRace(myChar, order), cam:camera, scene, get renderer(){return renderer}, get bloom(){return BLOOM}, get composer(){return COMPOSER},
  get karts(){return karts}, get player(){return playerKart}, set player(v){playerKart=v;},
   get fps(){return fpsV}, start:startRace, chars:CHARS, boxes:BOXES, shots,
   throw:dir=>throwItem(playerKart,dir), give:kind=>{ if(playerKart){ playerKart.item=kind; } },
