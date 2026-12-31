@@ -79,8 +79,31 @@
       if (cb.onPlayers) cb.onPlayers(R.players);
     }
 
+    var MQTT_SRC = ['https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js',
+      'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js'];
+    function ensureMqtt(cb) {
+      if (window.mqtt) return cb(true);
+      var i = 0;
+      (function next() {
+        if (i >= MQTT_SRC.length) return cb(false);
+        var s = document.createElement('script');
+        s.src = MQTT_SRC[i++];
+        s.onload = function () { cb(!!window.mqtt); };
+        s.onerror = function () { next(); };
+        document.head.appendChild(s);
+      })();
+    }
+
     function connect(done) {
-      if (typeof window.mqtt === 'undefined') { fail('مكتبة الاتصال مش محمّلة — اتأكد من النت وجدّد الصفحة'); return; }
+      if (window.mqtt) return _connect(done);
+      ensureMqtt(function (ok) {
+        if (!ok) { fail('مكتبة الاتصال مش محمّلة — اتأكد من النت وجدّد الصفحة'); return; }
+        _connect(done);
+      });
+    }
+
+    function _connect(done) {
       var url = BROKERS[broker % BROKERS.length];
       var settled = false, to = null;
       try {
