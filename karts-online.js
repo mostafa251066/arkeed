@@ -54,9 +54,12 @@
           if (!have) {
             if (R.players.length >= R.maxPlayers) { try { c.publish(tg, JSON.stringify({ t: 'x', m: 'الغرفة مليانة', to: m.from, from: R.myId })); } catch (e) {} return; }
             R.players.push({ id: m.from, name: (m.name || 'لاعب').slice(0, 14) });
-          } else if (m.name) have.name = m.name.slice(0, 14);
-          lobby();
-          if (cb.onMessage) cb.onMessage({ t: 'join', from: m.from }, 'host', m.from);
+            lobby();
+            if (cb.onMessage) cb.onMessage({ t: 'join', from: m.from }, 'host', m.from);
+          } else if (m.name && have.name !== m.name) {
+            have.name = m.name.slice(0, 14);
+            lobby();
+          }
         } else if (m.t === 'b') {
           R.players = R.players.filter(function (p) { return p.id !== m.from; });
           lobby();
@@ -134,17 +137,20 @@
 
     function startTimers() {
       stopTimers();
-      hb = setInterval(function () { pub({ t: 'p', from: R.myId }, 0); }, 1500);
+      hb = setInterval(function () {
+        if (R.isHost) pub({ t: 'p', from: R.myId }, 0);
+        else pub({ t: 'h', from: R.myId, name: R.name }, 0);
+      }, 1500);
       watch = setInterval(function () {
         if (R.isHost) {
-          var cut = Date.now() - 9000, gone = false;
+          var gone = false;
           R.players = R.players.filter(function (p) {
             if (p.id === 'host') return true;
-            if (seen[p.id] && Date.now() - seen[p.id] > 9000) { gone = true; return false; }
+            if (seen[p.id] && Date.now() - seen[p.id] > 25000) { gone = true; return false; }
             return true;
           });
           if (gone) lobby();
-        } else if (lastHost && Date.now() - lastHost > 9000) {
+        } else if (lastHost && Date.now() - lastHost > 25000) {
           stopTimers();
           set('closed', 'المضيف خرج');
           if (cb.onClosed) cb.onClosed('المضيف خرج');
