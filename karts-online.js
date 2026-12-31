@@ -19,7 +19,174 @@
   function trk() { try { return G().trk || 'giza'; } catch (e) { return 'giza'; } }
   function myChar() { try { var v = G().sel; return (typeof v === 'number') ? v : 0; } catch (e) { return 0; } }
   function qp(k) { try { return new URLSearchParams(location.search).get(k); } catch (e) { return null; } }
-  function R() { return window.Rooms || null; }
+
+  /* =========================================================
+     طبقة الغرف — MQTT على WebSocket (بروكر عام مجاني)
+     نفس شكل واجهة net.js: create / join / send / sendTo / start / leave
+     ========================================================= */
+  var BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+  var ROOMS = (function () {
+    var R = {
+      status: 'idle', isHost: false, code: null, name: '', players: [], maxPlayers: 4,
+      myId: 'p' + Math.random().toString(36).slice(2, 9)
+    };
+    var c = null, th = '', tg = '', hb = null, watch = null, broker = 0, cb = {}, seen = {}, lastHost = 0, connecting = false;
+
+    function pub(obj, qos) {
+      if (!c || !c.connected) return;
+      var t = R.isHost ? tg : th;
+      try { c.publish(t, JSON.stringify(obj), { qos: qos == null ? 1 : qos }); } catch (e) {}
+    }
+    function set(st, txt) { R.status = st; if (cb.onStatus) cb.onStatus(st, txt || ''); }
+    function fail(m) { stopTimers(); set('failed', m); if (cb.onError) cb.onError(m); }
+    function stopTimers() { if (hb) { clearInterval(hb); hb = null; } if (watch) { clearInterval(watch); watch = null; } }
+    function makeCode() { var s = ''; for (var i = 0; i < 5; i++) s += String(Math.floor(Math.random() * 10)); return s; }
+
+    function onMsg(topic, buf) {
+      var m; try { m = JSON.parse(buf.toString()); } catch (e) { return; }
+      if (!m || !m.t) return;
+      if (m.to && m.to !== R.myId) return;
+      if (m.from) seen[m.from] = Date.now();
+      if (R.isHost) {
+        if (m.t === 'h') {
+          var have = null;
+          for (var i = 0; i < R.players.length; i++) if (R.players[i].id === m.from) have = R.players[i];
+          if (!have) {
+            if (R.players.length >= R.maxPlayers) { try { c.publish(tg, JSON.stringify({ t: 'x', m: 'الغرفة مليانة', to: m.from, from: R.myId })); } catch (e) {} return; }
+            R.players.push({ id: m.from, name: (m.name || 'لاعب').slice(0, 14) });
+          } else if (m.name) have.name = m.name.slice(0, 14);
+          lobby();
+          if (cb.onMessage) cb.onMessage({ t: 'join', from: m.from }, 'host', m.from);
+        } else if (m.t === 'b') {
+          R.players = R.players.filter(function (p) { return p.id !== m.from; });
+          lobby();
+        } else if (m.t === 'g') {
+          if (cb.onMessage) cb.onMessage(m, 'host', m.from);
+        }
+      } else {
+        lastHost = Date.now();
+        if (m.t === 'l') { R.players = m.players || []; if (cb.onPlayers) cb.onPlayers(R.players); }
+        else if (m.t === 's') { set('playing'); if (cb.onStart) cb.onStart(m.d || {}); }
+        else if (m.t === 'b') { set('closed', m.m || 'المضيف خرج'); if (cb.onClosed) cb.onClosed(m.m || 'المضيف خرج'); }
+        else if (m.t === 'x') { fail(m.m || 'الغرفة مليانة'); }
+        else if (m.t === 'g') { if (cb.onMessage) cb.onMessage(m, 'guest'); }
+      }
+    }
+
+    function lobby() {
+      if (!R.isHost) return;
+      try { c.publish(tg, JSON.stringify({ t: 'l', players: R.players, from: R.myId })); } catch (e) {}
+      if (cb.onPlayers) cb.onPlayers(R.players);
+    }
+
+    function connect(done) {
+      if (typeof window.mqtt === 'undefined') { fail('مكتبة الاتصال مش محمّلة — اتأكد من النت وجدّد الصفحة'); return; }
+      var url = BROKERS[broker % BROKERS.length];
+      var settled = false, to = null;
+      try {
+        c = window.mqtt.connect(url, {
+          clientId: 'arkeed' + Math.random().toString(36).slice(2, 11),
+          clean: true, reconnectPeriod: 3000, connectTimeout: 12000, keepalive: 30
+        });
+      } catch (e) { fail('مش قادر أوصل للسيرفر'); return; }
+      to = setTimeout(function () {
+        if (settled) return;
+        settled = true; broker++;
+        try { c.end(true); } catch (e) {}
+        if (broker < 4) connect(done); else fail('السيرفر مش متاح — جرّب تاني بعد شوية');
+      }, 13000);
+      c.on('connect', function () {
+        if (settled) { return; }
+        settled = true; clearTimeout(to);
+        done();
+      });
+      c.on('error', function () {
+        if (settled) return;
+        settled = true; clearTimeout(to); broker++;
+        try { c.end(true); } catch (e) {}
+        if (broker < 4) connect(done); else fail('السيرفر مش متاح — جرّب تاني بعد شوية');
+      });
+      c.on('message', onMsg);
+    }
+
+    function startTimers() {
+      stopTimers();
+      hb = setInterval(function () { pub({ t: 'p', from: R.myId }, 0); }, 1500);
+      watch = setInterval(function () {
+        if (R.isHost) {
+          var cut = Date.now() - 9000, gone = false;
+          R.players = R.players.filter(function (p) {
+            if (p.id === 'host') return true;
+            if (seen[p.id] && Date.now() - seen[p.id] > 9000) { gone = true; return false; }
+            return true;
+          });
+          if (gone) lobby();
+        } else if (lastHost && Date.now() - lastHost > 9000) {
+          stopTimers();
+          set('closed', 'المضيف خرج');
+          if (cb.onClosed) cb.onClosed('المضيف خرج');
+        }
+      }, 2500);
+    }
+
+    R.create = function (o) {
+      o = o || {};
+      R.isHost = true; R.name = o.name || 'المضيف'; R.maxPlayers = o.maxPlayers || 4;
+      cb = o; seen = {}; broker = 0;
+      R.code = o.code || makeCode();
+      th = 'arkeed/karts/' + R.code + '/h'; tg = 'arkeed/karts/' + R.code + '/g';
+      set('creating', 'بجهّز الغرفة...');
+      connect(function () {
+        c.subscribe(th, { qos: 1 });
+        R.players = [{ id: 'host', name: R.name, host: true }];
+        set('lobby');
+        if (cb.onPlayers) cb.onPlayers(R.players);
+        startTimers();
+      });
+    };
+
+    R.join = function (o) {
+      o = o || {};
+      R.isHost = false; R.name = o.name || 'لاعب';
+      R.code = String(o.code || '').replace(/\D/g, '').slice(0, 5);
+      cb = o; seen = {}; broker = 0;
+      if (R.code.length < 4) { fail('الكود مش مظبوط'); return; }
+      th = 'arkeed/karts/' + R.code + '/h'; tg = 'arkeed/karts/' + R.code + '/g';
+      set('joining', 'بدخل الغرفة...');
+      connect(function () {
+        c.subscribe(tg, { qos: 1 });
+        set('lobby');
+        pub({ t: 'h', from: R.myId, name: R.name }, 1);
+        startTimers();
+      });
+    };
+
+    R.sendTo = function (pid, data) {
+      if (R.isHost) { try { c.publish(tg, JSON.stringify({ t: 'g', d: data, to: pid, from: R.myId }), { qos: 1 }); } catch (e) {} }
+      else R.send(data);
+    };
+    R.send = function (data) {
+      var q = (data && data.k === 'snap') ? 0 : 1;
+      pub({ t: 'g', d: data, from: R.myId }, q);
+    };
+    R.start = function (data) {
+      if (!R.isHost) return;
+      try { c.publish(tg, JSON.stringify({ t: 's', d: data || {}, from: R.myId }), { qos: 1 }); } catch (e) {}
+      set('playing');
+    };
+    R.leave = function () {
+      stopTimers();
+      try { if (c && c.connected) { pub({ t: 'b', m: 'المضيف خرج', from: R.myId }, 1); } } catch (e) {}
+      var cc = c;
+      setTimeout(function () { try { if (cc) cc.end(true); } catch (e) {} }, 250);
+      c = null; R.players = []; R.isHost = false; R.status = 'idle'; R.code = null;
+    };
+    R.isOpen = function () { return R.status === 'lobby' || R.status === 'playing'; };
+    return R;
+  })();
+
+  function R() { return ROOMS; }
+
   function now() { return performance.now(); }
 
   /* ---------------- أسماء المضامير من الشاشة نفسها ---------------- */
